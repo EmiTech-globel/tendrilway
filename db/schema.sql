@@ -64,3 +64,16 @@ create index if not exists orders_status_idx on orders (status);
 -- Human-friendly order numbers (TRX-0001). Existing orders are numbered automatically, oldest first.
 alter table orders add column if not exists order_no bigint generated always as identity;
 create unique index if not exists orders_order_no_idx on orders (order_no);
+-- Contact form messages.
+create table if not exists contact_messages (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text not null,
+  topic text not null default 'other' check (topic in ('order','download','refund','other')),
+  order_ref text,
+  message text not null check (char_length(message) between 10 and 4000),
+  status text not null default 'new' check (status in ('new','read','replied','spam')),
+  clerk_user_id text,
+  created_at timestamptz not null default now()
+);
+create index if not exists contact_messages_status_idx on contact_messages (status, created_at desc);

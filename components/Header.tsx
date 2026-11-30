@@ -1,11 +1,11 @@
 'use client'
 import Link from 'next/link'
 import {usePathname} from 'next/navigation'
-import {useEffect, useRef, useState} from 'react'
+import {Fragment, useEffect, useRef, useState} from 'react'
 import gsap from 'gsap'
 import {useGSAP} from '@gsap/react'
 import {SignedIn, SignedOut, UserButton} from '@clerk/nextjs'
-import {BookOpen, Info, LogIn, Menu, Package, ShoppingCart, Store, X} from 'lucide-react'
+import {BookOpen, ChevronDown, Info, LogIn, Menu, Package, ShoppingCart, Store, X} from 'lucide-react'
 import {useCart} from '@/store/cart'
 
 gsap.registerPlugin(useGSAP)
@@ -15,17 +15,29 @@ const links = [
   {href: '/about', label: 'About', Icon: Info},
 ]
 
-export default function Header({name}: {name: string}) {
+type NavCategory = {title: string; slug: string; count: number}
+
+export default function Header({name, categories = []}: {name: string; categories?: NavCategory[]}) {
   const count = useCart((s) => s.lines.length)
   const [mounted, setMounted] = useState(false)
   const [open, setOpen] = useState(false)
+  const [catOpen, setCatOpen] = useState(false)
+  const catRef = useRef<HTMLDivElement>(null)
   const pathname = usePathname()
   const cartRef = useRef<HTMLAnchorElement>(null)
   const menuRef = useRef<HTMLElement>(null)
   const prevCount = useRef<number | null>(null)
   const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
   useEffect(() => setMounted(true), [])
-  useEffect(() => setOpen(false), [pathname])
+  useEffect(() => { setOpen(false); setCatOpen(false) }, [pathname])
+  useEffect(() => {
+    if (!catOpen) return
+    const onDown = (e: MouseEvent) => { if (!catRef.current?.contains(e.target as Node)) setCatOpen(false) }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setCatOpen(false)
+    document.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDown); window.removeEventListener('keydown', onKey) }
+  }, [catOpen])
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
@@ -58,15 +70,40 @@ export default function Header({name}: {name: string}) {
 
         <div className="flex items-center gap-4 sm:gap-7">
           <nav className="hidden items-center gap-7 font-medium md:flex" aria-label="Main">
-            {links.map(({href, label}) => (
-              <Link
-                key={href}
-                href={href}
-                className={`${link}${current(href) ? ' text-accent' : ''}`}
-                aria-current={current(href) ? 'page' : undefined}
-              >
-                {label}
-              </Link>
+            {links.map(({href, label}, i) => (
+              <Fragment key={href}>
+                <Link
+                  href={href}
+                  className={`${link}${current(href) ? ' text-accent' : ''}`}
+                  aria-current={current(href) ? 'page' : undefined}
+                >
+                  {label}
+                </Link>
+                {i === 0 && categories.length > 1 && (
+                  <div ref={catRef} className="relative">
+                    <button
+                      type="button"
+                      aria-expanded={catOpen}
+                      aria-controls="category-menu"
+                      onClick={() => setCatOpen((v) => !v)}
+                      className="inline-flex items-center gap-1 border-0 bg-transparent p-0 font-medium text-ink transition-colors hover:text-accent"
+                    >
+                      Categories <ChevronDown size={16} aria-hidden="true" className={`transition-transform ${catOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {catOpen && (
+                      <div id="category-menu" className="absolute left-1/2 top-full z-50 mt-5 w-[280px] -translate-x-1/2 rounded-xl border border-line bg-white p-2 shadow-xl">
+                        {categories.map((c) => (
+                          <Link key={c.slug} href={`/guides?category=${c.slug}`} onClick={() => setCatOpen(false)} className="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium no-underline hover:bg-card hover:text-ink">
+                            <span>{c.title}</span><span className="text-sm font-normal text-mute">{c.count}</span>
+                          </Link>
+                        ))}
+                        <div className="my-1 border-t border-line" />
+                        <Link href="/guides" onClick={() => setCatOpen(false)} className="block rounded-lg px-3 py-2.5 text-[15px] font-semibold no-underline hover:bg-card hover:text-ink">All guides</Link>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </Fragment>
             ))}
             {mounted && (
               <>
@@ -105,16 +142,30 @@ export default function Header({name}: {name: string}) {
       {open && (
         <nav id="mobile-menu" ref={menuRef} className="absolute inset-x-0 top-full border-b border-line bg-white px-5 pb-3 pt-1 shadow-lg md:hidden" aria-label="Mobile">
           <ul className="m-0 flex list-none flex-col p-0">
-            {links.map(({href, label, Icon}) => (
-              <li key={href} className="border-b border-line last:border-0">
-                <Link
-                  href={href}
-                  className={`flex w-full items-center gap-3 py-3 font-medium no-underline transition-colors hover:text-accent${current(href) ? ' text-accent' : ''}`}
-                  aria-current={current(href) ? 'page' : undefined}
-                >
-                  <Icon size={18} aria-hidden="true" />{label}
-                </Link>
-              </li>
+            {links.map(({href, label, Icon}, i) => (
+              <Fragment key={href}>
+                <li className="border-b border-line last:border-0">
+                  <Link
+                    href={href}
+                    className={`flex w-full items-center gap-3 py-3 font-medium no-underline transition-colors hover:text-accent${current(href) ? ' text-accent' : ''}`}
+                    aria-current={current(href) ? 'page' : undefined}
+                  >
+                    <Icon size={18} aria-hidden="true" />{label}
+                  </Link>
+                </li>
+                {i === 0 && categories.length > 1 && (
+                  <li className="border-b border-line pb-2">
+                    <div className="pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-mute">Categories</div>
+                    <ul className="m-0 flex list-none flex-col p-0">
+                      {categories.map((c) => (
+                        <li key={c.slug}>
+                          <Link href={`/guides?category=${c.slug}`} className="flex items-center justify-between py-2.5 font-medium no-underline hover:text-accent"><span>{c.title}</span><span className="text-sm font-normal text-mute">{c.count}</span></Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                )}
+              </Fragment>
             ))}
             <SignedIn>
               <li className="border-t border-line">

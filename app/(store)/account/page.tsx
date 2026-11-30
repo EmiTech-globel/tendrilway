@@ -59,7 +59,7 @@ export default async function Account() {
 
           <PasswordForm />
           <PrefsForm />
-          <div className="text-sm text-mute">Need to close your account? <Link href="/about" className="font-semibold">Contact us</Link> and we will delete it.</div>
+          <div className="text-sm text-mute">Need to close your account? <Link href="/contact" className="font-semibold">Contact us</Link> and we will delete it.</div>
         </div>
       </div>
     </>

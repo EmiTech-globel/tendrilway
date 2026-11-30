@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import {q} from '@/lib/sanity'
-import {P, categoriesQ, type Cat, type Prod} from '@/lib/queries'
+import {P, categoriesQ, productsQ, type Cat, type Prod} from '@/lib/queries'
 import ProductCard from '@/components/ProductCard'
+import CategoryShelf from '@/components/CategoryShelf'
 import GuideFilters from '@/components/GuideFilters'
 import Reveal from '@/components/Reveal'
 import {ratingsBySlug} from '@/lib/reviews'
@@ -18,7 +19,7 @@ const orders: Record<string, string> = {
   title: 'title asc',
 }
 
-type SP = {q?: string; category?: string; sort?: string; page?: string}
+type SP = {q?: string; category?: string; sort?: string; page?: string; view?: string}
 
 function href(p: {q?: string; category?: string; sort?: string; page?: number}) {
   const s = new URLSearchParams()
@@ -46,10 +47,16 @@ export default async function Guides({searchParams}: {searchParams: Promise<SP>}
   if (words.length) conds.push('(title match $m||summary match $m||author match $m||category->title match $m)')
   const filter = conds.join('&&')
   const from = (page - 1) * PER_PAGE
-  const {items, total} = await q<{items: Prod[]; total: number}>(
-    `{"items":*[${filter}]|order(${orders[sort]})[$from...$to]{${P}},"total":count(*[${filter}])}`,
-    {from, to: from + PER_PAGE, ...(category ? {category} : {}), ...(words.length ? {m: words.map((w) => `${w}*`)} : {})},
-  )
+  // With several categories and no search, filter or sorting, show the guides grouped by category.
+  const grouped = categories.length > 1 && !term && !category && sort === 'featured' && page === 1 && sp.view !== 'all'
+  const all = grouped ? await q<Prod[]>(productsQ) : []
+  const loose = all.filter((p) => !p.categorySlug)
+  const {items, total} = grouped
+    ? {items: [] as Prod[], total: all.length}
+    : await q<{items: Prod[]; total: number}>(
+        `{"items":*[${filter}]|order(${orders[sort]})[$from...$to]{${P}},"total":count(*[${filter}])}`,
+        {from, to: from + PER_PAGE, ...(category ? {category} : {}), ...(words.length ? {m: words.map((w) => `${w}*`)} : {})},
+      )
   const pages = Math.max(1, Math.ceil(total / PER_PAGE))
   const ratings = await ratingsBySlug().catch(() => ({} as Record<string, {avg: number; count: number}>))
   const state = {q: term, category, sort}
@@ -75,9 +82,22 @@ export default async function Guides({searchParams}: {searchParams: Promise<SP>}
       </section>
 
       <section className={`${wrap} pb-14 pt-4`}>
+        {grouped ? (
+          <div className="flex flex-col gap-14">
+            {categories.map((c) => {
+              const g = all.filter((p) => p.categorySlug === c.slug)
+              return g.length ? <CategoryShelf key={c.slug} cat={c} guides={g} ratings={ratings} /> : null
+            })}
+            {loose.length > 0 && <CategoryShelf cat={{title: 'More guides', slug: '', count: loose.length}} guides={loose} ratings={ratings} />}
+            <div className="text-center">
+              <Link href="/guides?view=all" className="font-semibold underline">Show all {all.length} guides as one list</Link>
+            </div>
+          </div>
+        ) : (
+          <>
         <p className="mb-5 text-sm text-mute" aria-live="polite">
           {total === 0 ? 'No guides found' : `${total} ${total === 1 ? 'guide' : 'guides'}`}
-          {term && <> for &ldquo;{term}&rdquo;</>}{selected && <> in {selected.title}</>}{(term || selected) && <> / <Link href="/guides" className="font-semibold underline">Clear filters</Link></>}
+          {term && <> for &ldquo;{term}&rdquo;</>}{selected && <> in {selected.title}</>}{(term || selected) && <> / <Link href="/guides" className="font-semibold underline">Clear filters</Link></>}{!term && !selected && categories.length > 1 && <> / <Link href="/guides" className="font-semibold underline">Group by category</Link></>}
         </p>
         {items.length === 0 ? (
           <div className="flex flex-col items-start gap-5 rounded-[14px] bg-card p-7">
@@ -96,6 +116,8 @@ export default async function Guides({searchParams}: {searchParams: Promise<SP>}
             <span className="text-mute">Page {page} of {pages}</span>
             {page < pages ? <Link href={href({...state, page: page + 1})} className="rounded-lg bg-card px-4 py-2.5 font-semibold no-underline">Next</Link> : <span className="px-4 py-2.5 text-mute">Next</span>}
           </nav>
+        )}
+          </>
         )}
       </section>
     </>

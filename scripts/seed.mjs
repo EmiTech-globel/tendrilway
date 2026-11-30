@@ -5,6 +5,7 @@
 //   node --env-file=.env.local scripts/seed.mjs --pages         reset About, Terms, Refunds and Privacy to the numbered-section text (replaces your edits to those four pages)
 // Commercial fields (price, fileKey, coverColor, sort, active, slug) are only ever set when missing.
 import {createClient} from '@sanity/client'
+import {buildPages} from './legal-content.mjs'
 
 const force = process.argv.includes('--force')
 const cleanSamples = process.argv.includes('--clean-samples')
@@ -140,32 +141,8 @@ const bundles = [
   {slug: 'complete-craft-library', title: 'Complete Craft Library', summary: 'All four guides: stone painting, shuttle tatting, needle tatting and wire-wrapped jewelry.', price: 15900, featured: true, guides: ['how-to-paint-on-stone', 'shuttle-tatting-for-beginners', 'complete-needle-tatting-guide', 'wire-wrapped-jewelry']},
 ]
 
-const pages = {
-  about: ['About', [[null, 'We are the publishing arm of TrixStudio, a design and software studio in Nigeria. Our founder is a graphic designer, full-stack developer and engineering student who also teaches design. Every guide comes from real projects, real clients and real classrooms.']]],
-  terms: ['Terms of service', [
-    ['1. Using the guides', 'We sell digital PDF guides for personal learning and professional use. By buying or downloading a guide you agree to these terms.'],
-    ['2. Licence and permitted use', 'Each purchase gives one person a personal, non-transferable licence to read, print and use the guide. You may not resell, share, upload or distribute the PDF. Group licences are available on request.'],
-    ['3. Payments and pricing', 'Prices are shown in Nigerian Naira (NGN). Payments are processed securely by our payment provider, and we do not store your card details.'],
-    ['4. Intellectual property', 'All content, templates and designs in our guides remain our property. Templates may be used in your own client work, but not resold as templates.'],
-    ['5. Limits of liability', 'Guides are educational and results depend on your effort and circumstances. To the extent allowed by law, we are not liable for losses arising from the use of a guide.'],
-    ['6. Contact', 'Questions about these terms? Reach us through the Contact page and we will reply within 24 hours on working days.'],
-  ]],
-  refunds: ['Refund policy', [
-    ['1. Our promise', 'We want you to be happy with every guide. If it is not what you expected, you can ask for a refund within 7 days of purchase.'],
-    ['2. Who is eligible', 'Refunds are available for guides and bundles when you contact us within 7 days of buying. We expect reasonable use, for example that the file has not been shared.'],
-    ['3. How to request a refund', 'Contact us through the Contact page with your order number and email address, and tell us briefly what did not work for you.'],
-    ['4. Timeframe', 'We reply within 24 hours on working days. Approved refunds go back to your original payment method, and your bank may take several working days to show it.'],
-    ['5. Exceptions', 'Refunds are not available after 7 days or where a guide was shared with others. If a file is damaged or will not open, we will replace it free of charge.'],
-  ]],
-  privacy: ['Privacy policy', [
-    ['1. What we collect', 'We collect your name, email address and order details when you buy a guide, plus basic usage data to keep the site working.'],
-    ['2. How we use it', 'We use your details to process orders, deliver your downloads, provide support and send important updates about your purchases. We only send marketing emails if you opt in.'],
-    ['3. Payment data', 'Card and bank details are handled by our payment provider and are never stored on our servers.'],
-    ['4. Cookies and analytics', 'We use essential cookies to run the store and, where you agree, analytics cookies to understand how the site is used.'],
-    ['5. Your rights', 'Under the Nigeria Data Protection Act 2023 you can ask to see, correct or delete your personal data, or object to certain uses of it.'],
-    ['6. Contact', 'To use these rights or ask about privacy, contact us through the Contact page.'],
-  ]],
-}
+const settings = await c.fetch(`*[_type=="siteSettings"][0]{name, supportEmail}`)
+const pages = buildPages({name: settings?.name ?? 'Our store', email: settings?.supportEmail})
 
 const apply = (tx, id, commercial, content) => {
   tx.patch(id, (p) => p.setIfMissing(commercial))
@@ -207,7 +184,7 @@ for (const b of bundles) {
 for (const [slug, [title, sections]] of Object.entries(pages)) {
   const body = sections.flatMap(([heading, text], i) => [
     ...(heading ? [{_type: 'block', _key: `${slug}-h${i}`, style: 'h2', markDefs: [], children: [{_type: 'span', _key: `${slug}-hs${i}`, text: heading, marks: []}]}] : []),
-    para(`${slug}-p`, i, text),
+    ...[].concat(text).map((t, j) => para(`${slug}-p${j}`, i, t)),
   ])
   const doc = {_id: `page-${slug}`, _type: 'page', title, slug: {_type: 'slug', current: slug}, body}
   if (resetPages) tx.createOrReplace(doc)

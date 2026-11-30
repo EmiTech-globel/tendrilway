@@ -14,10 +14,18 @@ import Reviews from '@/components/Reviews'
 import Stars from '@/components/Stars'
 import {bodyComponents} from '@/components/prose'
 import {wrap} from '@/lib/ui'
+import {siteUrl} from '@/lib/site'
 
 export async function generateMetadata({params}: {params: Promise<{slug: string}>}) {
   const p = await q<ProdFull | null>(productQ, {slug: (await params).slug})
-  return {title: p?.title, description: p?.summary}
+  if (!p) return {}
+  return {
+    title: p.title,
+    description: p.summary,
+    alternates: {canonical: `/guides/${p.slug}`},
+    openGraph: {title: p.title, description: p.summary, type: 'website', images: p.coverUrl ? [{url: p.coverUrl, alt: p.title}] : undefined},
+    twitter: {card: 'summary_large_image', title: p.title, description: p.summary, images: p.coverUrl ? [p.coverUrl] : undefined},
+  }
 }
 
 export default async function Guide({params}: {params: Promise<{slug: string}>}) {
@@ -33,8 +41,16 @@ export default async function Guide({params}: {params: Promise<{slug: string}>})
   const sameCategory = related.filter((x) => x.category && x.category === p.category)
   const more = [...sameCategory, ...related.filter((x) => !sameCategory.includes(x))].slice(0, 3)
   const facts = [`PDF${p.pages ? `, ${p.pages} pages` : ''}${p.fileSizeMb ? `, ${p.fileSizeMb} MB` : ''}`, 'Instant download', 'Works on any device', 'Free updates']
+  // Product and rating markup for search engines. Ratings only appear when real, approved reviews exist.
+  const jsonLd = {
+    '@context': 'https://schema.org', '@type': 'Product', name: p.title, description: p.summary, image: p.coverUrl, sku: p.slug,
+    ...(p.author ? {author: {'@type': 'Person', name: p.author}} : {}),
+    offers: {'@type': 'Offer', price: p.price.toFixed(2), priceCurrency: 'NGN', availability: 'https://schema.org/InStock', url: `${siteUrl()}/guides/${p.slug}`},
+    ...(rating.count > 0 ? {aggregateRating: {'@type': 'AggregateRating', ratingValue: rating.avg.toFixed(1), reviewCount: rating.count}} : {}),
+  }
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd).replace(/</g, '\\u003c')}} />
       <nav aria-label="Breadcrumb" className={`${wrap} pb-2 pt-7 text-sm text-mute`}>
         <Link href="/guides" className="text-mute underline">Shop</Link>
         {p.category && <> / <Link href={p.categorySlug ? `/guides?category=${p.categorySlug}` : '/guides'} className="text-mute underline">{p.category}</Link></>} / {p.title}

@@ -8,6 +8,8 @@ import {btnWhite, eyebrow, wrap} from '@/lib/ui'
 
 export const metadata = {title: 'Bundles'}
 
+export const revalidate = 60
+
 export default async function Bundles() {
   const bundles = await q<Bundle[]>(bundlesQ)
   return (

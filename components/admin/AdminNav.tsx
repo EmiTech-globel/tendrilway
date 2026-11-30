@@ -3,18 +3,20 @@ import Link from 'next/link'
 import {usePathname} from 'next/navigation'
 import {useEffect, useState} from 'react'
 import {UserButton} from '@clerk/nextjs'
-import {ExternalLink, History, LayoutDashboard, Menu, Package, ShoppingBag, Star, Users, X} from 'lucide-react'
+import {ExternalLink, History, LayoutDashboard, Mail, Menu, Package, ShoppingBag, Star, Users, X} from 'lucide-react'
 
-const items = [
+const items: {href: string; label: string; Icon: typeof LayoutDashboard; exact?: boolean; badge?: 'reviews' | 'messages'}[] = [
   {href: '/admin', label: 'Overview', Icon: LayoutDashboard, exact: true},
   {href: '/admin/orders', label: 'Orders', Icon: ShoppingBag},
   {href: '/admin/customers', label: 'Customers', Icon: Users},
   {href: '/admin/guides', label: 'Guides', Icon: Package},
-  {href: '/admin/reviews', label: 'Reviews', Icon: Star, badge: true},
+  {href: '/admin/reviews', label: 'Reviews', Icon: Star, badge: 'reviews'},
+  {href: '/admin/messages', label: 'Messages', Icon: Mail, badge: 'messages'},
   {href: '/admin/activity', label: 'Activity log', Icon: History},
 ]
 
-export default function AdminNav({pending, name}: {pending: number; name: string}) {
+export default function AdminNav({pending, messages, name}: {pending: number; messages: number; name: string}) {
+  const counts = {reviews: pending, messages}
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
   useEffect(() => setOpen(false), [pathname])
@@ -31,7 +33,7 @@ export default function AdminNav({pending, name}: {pending: number; name: string
         >
           <Icon size={18} aria-hidden="true" />
           <span className="flex-1">{label}</span>
-          {badge && pending > 0 && <span className={`rounded-full px-2 text-xs font-bold ${active(href, exact) ? 'bg-white text-accent' : 'bg-accent text-white'}`}>{pending}</span>}
+          {badge && counts[badge] > 0 && <span className={`rounded-full px-2 text-xs font-bold ${active(href, exact) ? 'bg-white text-accent' : 'bg-accent text-white'}`}>{counts[badge]}</span>}
         </Link>
       ))}
       <div className="my-2 border-t border-line" />

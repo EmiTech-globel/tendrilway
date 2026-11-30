@@ -5,23 +5,32 @@ import Header from '@/components/Header'
 import {clerkAppearance, clerkLocalization} from '@/lib/clerk-theme'
 import ScrollToTop from '@/components/ScrollToTop'
 import {q} from '@/lib/sanity'
-import {settingsQ, type Settings} from '@/lib/queries'
+import {categoriesQ, settingsQ, type Cat, type Settings} from '@/lib/queries'
 import {wrap} from '@/lib/ui'
+import {siteUrl} from '@/lib/site'
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await q<Settings>(settingsQ)
-  return {title: {default: s?.name ?? 'Guide store', template: `%s | ${s?.name ?? 'Guide store'}`}, description: s?.tagline}
+  const name = s?.name ?? 'Guide store'
+  return {
+    metadataBase: new URL(siteUrl()),
+    title: {default: name, template: `%s | ${name}`},
+    description: s?.heroSubtitle ?? s?.tagline,
+    openGraph: {siteName: name, type: 'website'},
+    twitter: {card: 'summary_large_image'},
+  }
 }
 
-const footerLinks = [['Terms', '/terms'], ['Refunds', '/refunds'], ['Privacy', '/privacy'], ['Contact', '/about']]
+const footerLinks = [['Terms', '/terms'], ['Refunds', '/refunds'], ['Privacy', '/privacy'], ['Contact', '/contact']]
 
 export default async function SiteLayout({children}: {children: React.ReactNode}) {
-  const s = await q<Settings>(settingsQ)
+  const [s, cats] = await Promise.all([q<Settings>(settingsQ), q<Cat[]>(categoriesQ).catch(() => [] as Cat[])])
+  const navCategories = cats.filter((c) => c.count > 0).map(({title, slug, count}) => ({title, slug, count}))
   return (
     <ClerkProvider appearance={clerkAppearance} localization={clerkLocalization}>
       <noscript><style>{'[data-intro],[data-reveal]>*{opacity:1!important}'}</style></noscript>
       <div className="store flex min-h-screen flex-col">
-        <Header name={s?.name ?? 'Guide store'} />
+        <Header name={s?.name ?? 'Guide store'} categories={navCategories} />
         <main className="flex-1">{children}</main>
         <footer className={`${wrap} flex flex-wrap justify-between gap-4 pb-10 pt-14 text-sm text-mute`}>
           <div>{s?.footerNote ?? s?.name}</div>

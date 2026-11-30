@@ -16,7 +16,9 @@ const expect = [
   ['Updated regularly', 'When tools, prices or methods change, we update the guide and you get the new version free.'],
   ['Real support', 'Stuck on something? Reply to your receipt email and a real person answers.'],
 ]
-const legalNav = [['Terms of service', 'terms'], ['Refund policy', 'refunds'], ['Privacy policy', 'privacy'], ['Contact support', 'about']]
+const legalNav = [['Terms of service', 'terms'], ['Refund policy', 'refunds'], ['Privacy policy', 'privacy'], ['Contact support', 'contact']]
+
+export const revalidate = 60
 
 export default async function ContentPage({params}: {params: Promise<{slug: string}>}) {
   const {slug} = await params
@@ -55,9 +57,10 @@ export default async function ContentPage({params}: {params: Promise<{slug: stri
               <p className="text-accent-soft">Reach us by email or WhatsApp. We reply within 24 hours on working days. Not happy with a guide? Ask for a refund within 7 days.</p>
             </div>
             <div className="flex flex-wrap gap-3">
-              {s?.supportEmail && <a href={`mailto:${s.supportEmail}`} className={btnWhite}>Email us</a>}
-              {whatsapp && <a href={`https://wa.me/${whatsapp}`} className={s?.supportEmail ? btnOutlineWhite : btnWhite}>WhatsApp</a>}
-              <Link href="/#guides" className={s?.supportEmail || whatsapp ? btnOutlineWhite : btnWhite}>Browse the guides</Link>
+              <Link href="/contact" className={btnWhite}>Contact us</Link>
+              {s?.supportEmail && <a href={`mailto:${s.supportEmail}`} className={btnOutlineWhite}>Email us</a>}
+              {whatsapp && <a href={`https://wa.me/${whatsapp}`} className={btnOutlineWhite}>WhatsApp</a>}
+              <Link href="/guides" className={btnOutlineWhite}>Browse the guides</Link>
             </div>
           </div>
         </section>

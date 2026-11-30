@@ -2,6 +2,9 @@ import Link from 'next/link'
 import {q} from '@/lib/sanity'
 import {settingsQ, productsQ, bundlesQ, categoriesQ, naira, type Settings, type Prod, type Bundle, type Cat} from '@/lib/queries'
 import ProductCard from '@/components/ProductCard'
+import CategoryCards from '@/components/CategoryCards'
+import CategoryShelf from '@/components/CategoryShelf'
+import {siteUrl} from '@/lib/site'
 import Reveal from '@/components/Reveal'
 import {ChevronRight} from 'lucide-react'
 import {ratingsBySlug} from '@/lib/reviews'
@@ -9,17 +12,25 @@ import HeroScene from '@/components/HeroScene'
 import HeroIntro from '@/components/HeroIntro'
 import {btnPrimary, eyebrow, wrap} from '@/lib/ui'
 
+// Re-generated at most every 60 seconds, and instantly when the Sanity webhook fires.
+export const revalidate = 60
+
 export default async function Home() {
   const [s, products, bundles, cats] = await Promise.all([q<Settings>(settingsQ), q<Prod[]>(productsQ), q<Bundle[]>(bundlesQ), q<Cat[]>(categoriesQ).catch(() => [] as Cat[])])
   const ratings = await ratingsBySlug().catch(() => ({} as Record<string, {avg: number; count: number}>))
   const hero = products.find((p) => p.coverUrl) ?? products[0]
   const feat = bundles.find((b) => b.featured)
   const categories = cats.filter((c) => c.count > 0)
-  const latest = products.slice(0, 8)
+  const multi = categories.length > 1
+  const latest = products.slice(0, multi ? 4 : 8)
+  const shelves = categories.map((c) => ({cat: c, guides: products.filter((p) => p.categorySlug === c.slug)})).filter((x) => x.guides.length > 0)
+  const loose = products.filter((p) => !p.categorySlug)
+  const jsonLd = {'@context': 'https://schema.org', '@type': 'WebSite', name: s?.name, url: siteUrl(), potentialAction: {'@type': 'SearchAction', target: `${siteUrl()}/guides?q={search_term_string}`, 'query-input': 'required name=search_term_string'}}
   const worth = feat ? feat.items.reduce((n, p) => n + p.price, 0) : 0
   const save = feat && worth > feat.price ? Math.round((1 - feat.price / worth) * 100) : 0
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd).replace(/</g, '\\u003c')}} />
       <section className={`${wrap} flex flex-wrap items-center gap-12 pb-14 pt-12 sm:pt-[72px]`}>
         <HeroIntro className="flex min-w-0 flex-[1_1_480px] flex-col gap-5">
           <span data-intro className={eyebrow}>{s?.tagline}</span>
@@ -41,6 +52,36 @@ export default async function Home() {
         </div>
       )}
 
+      {multi ? (
+        <>
+          <section id="categories" className={`${wrap} pb-2 pt-14 sm:pt-[72px]`}>
+            <div className="mb-8 flex items-end justify-between gap-4">
+              <h2 className="font-heading text-[32px] font-bold tracking-[-0.02em] sm:text-[38px]">Browse by category</h2>
+              <Link href="/guides" className="inline-flex items-center gap-1 whitespace-nowrap pb-1.5 font-semibold no-underline">
+                All guides<ChevronRight size={18} aria-hidden="true" />
+              </Link>
+            </div>
+            <CategoryCards categories={categories} />
+          </section>
+
+          <section id="guides" className={`${wrap} pb-2 pt-12`}>
+            <div className="mb-5 flex items-end justify-between gap-4">
+              <h2 className="font-heading text-[26px] font-bold tracking-[-0.02em] sm:text-[30px]">New arrivals</h2>
+              <Link href="/guides?sort=new" className="inline-flex items-center gap-1 whitespace-nowrap pb-1 font-semibold no-underline">
+                See all new<ChevronRight size={18} aria-hidden="true" />
+              </Link>
+            </div>
+            <Reveal className="grid grid-cols-[repeat(auto-fill,minmax(min(250px,100%),1fr))] gap-6">
+              {[...products].sort((a, b) => (a._createdAt < b._createdAt ? 1 : -1)).slice(0, 4).map((p) => <ProductCard key={p._id} p={p} rating={ratings[p.slug]} />)}
+            </Reveal>
+          </section>
+
+          <div className={`${wrap} flex flex-col gap-14 pb-6 pt-14`}>
+            {shelves.map(({cat, guides}) => <CategoryShelf key={cat.slug} cat={cat} guides={guides} ratings={ratings} />)}
+            {loose.length > 0 && <CategoryShelf cat={{title: 'More guides', slug: '', count: loose.length}} guides={loose} ratings={ratings} />}
+          </div>
+        </>
+      ) : (
       <section id="guides" className={`${wrap} pb-6 pt-14 sm:pt-[72px]`}>
         <div className={`flex items-end justify-between gap-4 ${categories.length > 1 ? 'mb-5' : 'mb-8'}`}>
           <h2 className="font-heading text-[32px] font-bold tracking-[-0.02em] sm:text-[38px]">All guides</h2>
@@ -66,6 +107,7 @@ export default async function Home() {
           </div>
         )}
       </section>
+      )}
 
       {feat && (
         <section className={`${wrap} py-12`}>

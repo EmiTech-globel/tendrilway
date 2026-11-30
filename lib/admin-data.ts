@@ -116,3 +116,17 @@ export async function salesBySlug() {
 export async function activity(limit = 100) {
   return (await db()`select id, admin_user_id, action, target, detail, created_at from admin_log order by created_at desc limit ${limit}`) as any[]
 }
+
+export async function newMessageCount() {
+  const [r] = await db()`select count(*)::int as n from contact_messages where status = 'new'`
+  return Number(r?.n ?? 0)
+}
+export async function messageCounts() {
+  const rows = await db()`select status, count(*)::int as n from contact_messages group by status`
+  const out: Record<string, number> = {new: 0, read: 0, replied: 0, spam: 0}
+  for (const r of rows) out[r.status as string] = Number(r.n)
+  return out
+}
+export async function listMessages(status: string) {
+  return (await db()`select id, name, email, topic, order_ref, message, status, created_at from contact_messages where status = ${status} order by created_at desc limit 100`) as any[]
+}
