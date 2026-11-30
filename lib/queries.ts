@@ -1,11 +1,11 @@
 import type {PortableTextBlock} from 'next-sanity'
 export type Settings = {name?: string; tagline?: string; heroTitle?: string; heroSubtitle?: string; trust?: string[]; supportEmail?: string; whatsapp?: string; footerNote?: string} | null
-export type Prod = {_id: string; title: string; slug: string; summary?: string; price: number; pages?: number; category?: string; categorySlug?: string; coverColor?: string; coverUrl?: string; version?: string; headline?: string; author?: string; fileSizeMb?: number}
+export type Prod = {_id: string; _createdAt: string; title: string; slug: string; summary?: string; price: number; pages?: number; category?: string; categorySlug?: string; coverColor?: string; coverUrl?: string; version?: string; headline?: string; author?: string; fileSizeMb?: number}
 export type ProdFull = Prod & {body?: PortableTextBlock[]; chapters?: {title: string; blurb: string}[]; faq?: {q: string; a: string}[]}
 export type Cat = {title: string; slug: string; count: number; description?: string; covers?: {title: string; coverColor?: string; coverUrl?: string}[]}
 export type Bundle = {_id: string; title: string; slug: string; summary?: string; price: number; featured?: boolean; items: Prod[]}
 export type Page = {title: string; body?: PortableTextBlock[]; _updatedAt: string} | null
-export const P = `_id,title,"slug":slug.current,summary,price,pages,"category":coalesce(category->title,category),"categorySlug":category->slug.current,coverColor,"coverUrl":coverImage.asset->url,version,headline,author,fileSizeMb`
+export const P = `_id,_createdAt,title,"slug":slug.current,summary,price,pages,"category":coalesce(category->title,category),"categorySlug":category->slug.current,coverColor,"coverUrl":coverImage.asset->url,version,headline,author,fileSizeMb`
 export const settingsQ = `*[_type=="siteSettings"][0]{name,tagline,heroTitle,heroSubtitle,trust,supportEmail,whatsapp,footerNote}`
 export const productsQ = `*[_type=="product"&&active==true]|order(coalesce(sort,999) asc,_createdAt desc){${P}}`
 export const productQ = `*[_type=="product"&&active==true&&slug.current==$slug][0]{${P},body,chapters,faq}`
