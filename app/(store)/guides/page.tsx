@@ -1,12 +1,13 @@
 import Link from 'next/link'
 import {q} from '@/lib/sanity'
-import {P, categoriesQ, productsQ, type Cat, type Prod} from '@/lib/queries'
+import {P, productsQ, type Prod} from '@/lib/queries'
 import ProductCard from '@/components/ProductCard'
 import CategoryShelf from '@/components/CategoryShelf'
 import GuideFilters from '@/components/GuideFilters'
 import Reveal from '@/components/Reveal'
 import {ratingsBySlug} from '@/lib/reviews'
 import {btnPrimary, eyebrow, wrap} from '@/lib/ui'
+import { getCategories } from '@/lib/categories'
 
 export const metadata = {title: 'All guides'}
 
@@ -38,7 +39,7 @@ export default async function Guides({searchParams}: {searchParams: Promise<SP>}
   const sort = sp.sort && sp.sort in orders ? sp.sort : 'featured'
   const page = Math.max(1, Math.min(500, parseInt(sp.page ?? '1', 10) || 1))
 
-  const categories = (await q<Cat[]>(categoriesQ).catch(() => [] as Cat[])).filter((c) => c.count > 0)
+  const categories = await getCategories()
   const selected = categories.find((c) => c.slug === sp.category)
   const category = selected?.slug ?? ''
 

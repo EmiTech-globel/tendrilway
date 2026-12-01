@@ -3,6 +3,7 @@ import Link from 'next/link'
 import {usePathname} from 'next/navigation'
 import {useEffect, useState} from 'react'
 import {UserButton} from '@clerk/nextjs'
+import Logo from '@/components/Logo'
 import {ExternalLink, History, LayoutDashboard, Mail, Menu, Package, ShoppingBag, Star, Users, X} from 'lucide-react'
 
 const items: {href: string; label: string; Icon: typeof LayoutDashboard; exact?: boolean; badge?: 'reviews' | 'messages'}[] = [
@@ -45,14 +46,14 @@ export default function AdminNav({pending, messages, name}: {pending: number; me
   return (
     <>
       <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r border-line bg-white p-5 lg:sticky lg:top-0 lg:flex lg:h-screen">
-        <div><div className="font-heading text-xl font-bold">{name}</div><div className="text-xs font-semibold uppercase tracking-wide text-mute">Admin</div></div>
+        <div className="flex items-center gap-3"><Logo size={36} /><div><div className="font-heading text-xl font-bold leading-tight">{name}</div><div className="text-xs font-semibold uppercase tracking-wide text-mute">Admin</div></div></div>
         {list}
         <div className="mt-auto flex items-center gap-3"><UserButton /><span className="text-sm text-mute">Signed in</span></div>
       </aside>
 
       <header className="sticky top-0 z-30 border-b border-line bg-white lg:hidden">
         <div className="flex items-center justify-between gap-3 px-5 py-3">
-          <div className="font-heading text-lg font-bold">{name} <span className="text-sm font-medium text-mute">Admin</span></div>
+          <div className="flex items-center gap-2.5 font-heading text-lg font-bold"><Logo size={28} />{name} <span className="text-sm font-medium text-mute">Admin</span></div>
           <div className="flex items-center gap-3">
             <UserButton />
             <button type="button" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen((v) => !v)} className="inline-flex size-10 items-center justify-center rounded-lg border border-line bg-white text-ink">

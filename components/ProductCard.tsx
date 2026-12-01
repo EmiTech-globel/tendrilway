@@ -11,6 +11,7 @@ export default function ProductCard({p, rating, className = ''}: {p: Prod; ratin
       <Link href={href} className="block no-underline" aria-label={p.title} tabIndex={-1}>
         <Cover title={p.title} color={p.coverColor} image={p.coverUrl} label="PDF guide" />
       </Link>
+      {p.category && <div className="-mb-1.5 text-xs font-semibold uppercase tracking-wide text-accent">{p.category}</div>}
       <h3 className="line-clamp-2 font-heading text-[19px] font-bold leading-snug">
         <Link href={href} className="no-underline">{p.title}</Link>
       </h3>

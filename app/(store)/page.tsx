@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import {q} from '@/lib/sanity'
-import {settingsQ, productsQ, bundlesQ, categoriesQ, naira, type Settings, type Prod, type Bundle, type Cat} from '@/lib/queries'
+import {settingsQ, productsQ, bundlesQ, naira, type Settings, type Prod, type Bundle} from '@/lib/queries'
 import ProductCard from '@/components/ProductCard'
+import {getCategories} from '@/lib/categories'
 import CategoryCards from '@/components/CategoryCards'
 import CategoryShelf from '@/components/CategoryShelf'
 import {siteUrl} from '@/lib/site'
@@ -16,11 +17,11 @@ import {btnPrimary, eyebrow, wrap} from '@/lib/ui'
 export const revalidate = 60
 
 export default async function Home() {
-  const [s, products, bundles, cats] = await Promise.all([q<Settings>(settingsQ), q<Prod[]>(productsQ), q<Bundle[]>(bundlesQ), q<Cat[]>(categoriesQ).catch(() => [] as Cat[])])
+  const [s, products, bundles, cats] = await Promise.all([q<Settings>(settingsQ), q<Prod[]>(productsQ), q<Bundle[]>(bundlesQ), getCategories()])
   const ratings = await ratingsBySlug().catch(() => ({} as Record<string, {avg: number; count: number}>))
   const hero = products.find((p) => p.coverUrl) ?? products[0]
   const feat = bundles.find((b) => b.featured)
-  const categories = cats.filter((c) => c.count > 0)
+  const categories = cats
   const multi = categories.length > 1
   const latest = products.slice(0, multi ? 4 : 8)
   const shelves = categories.map((c) => ({cat: c, guides: products.filter((p) => p.categorySlug === c.slug)})).filter((x) => x.guides.length > 0)

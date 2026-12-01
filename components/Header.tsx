@@ -7,6 +7,7 @@ import {useGSAP} from '@gsap/react'
 import {SignedIn, SignedOut, UserButton} from '@clerk/nextjs'
 import {BookOpen, ChevronDown, Info, LogIn, Menu, Package, ShoppingCart, Store, X} from 'lucide-react'
 import {useCart} from '@/store/cart'
+import Logo from '@/components/Logo'
 
 gsap.registerPlugin(useGSAP)
 const links = [
@@ -66,7 +67,7 @@ export default function Header({name, categories = []}: {name: string; categorie
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white">
       <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-5 py-[18px] sm:px-8">
-        <Link href="/" className="shrink-0 font-heading text-[20px] font-bold no-underline sm:text-[22px]">{name}</Link>
+        <Link href="/" className="inline-flex shrink-0 items-center gap-2.5 font-heading text-[20px] font-bold no-underline sm:text-[22px]"><Logo size={34} />{name}</Link>
 
         <div className="flex items-center gap-4 sm:gap-7">
           <nav className="hidden items-center gap-7 font-medium md:flex" aria-label="Main">
