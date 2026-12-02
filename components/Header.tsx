@@ -5,7 +5,7 @@ import {Fragment, useEffect, useRef, useState} from 'react'
 import gsap from 'gsap'
 import {useGSAP} from '@gsap/react'
 import {SignedIn, SignedOut, UserButton} from '@clerk/nextjs'
-import {BookOpen, ChevronDown, Info, LogIn, Menu, Package, ShoppingCart, Store, X} from 'lucide-react'
+import {BookOpen, ChevronDown, Info, LayoutGrid, LogIn, Menu, Package, ShoppingCart, Store, X} from 'lucide-react'
 import {useCart} from '@/store/cart'
 import Logo from '@/components/Logo'
 
@@ -23,6 +23,7 @@ export default function Header({name, categories = []}: {name: string; categorie
   const [mounted, setMounted] = useState(false)
   const [open, setOpen] = useState(false)
   const [catOpen, setCatOpen] = useState(false)
+  const [mobileCatOpen, setMobileCatOpen] = useState(false)
   const catRef = useRef<HTMLDivElement>(null)
   const pathname = usePathname()
   const cartRef = useRef<HTMLAnchorElement>(null)
@@ -30,7 +31,7 @@ export default function Header({name, categories = []}: {name: string; categorie
   const prevCount = useRef<number | null>(null)
   const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
   useEffect(() => setMounted(true), [])
-  useEffect(() => { setOpen(false); setCatOpen(false) }, [pathname])
+  useEffect(() => { setOpen(false); setCatOpen(false); setMobileCatOpen(false) }, [pathname])
   useEffect(() => {
     if (!catOpen) return
     const onDown = (e: MouseEvent) => { if (!catRef.current?.contains(e.target as Node)) setCatOpen(false) }
@@ -66,11 +67,11 @@ export default function Header({name, categories = []}: {name: string; categorie
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white">
-      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-5 py-[18px] sm:px-8">
-        <Link href="/" className="inline-flex shrink-0 items-center gap-2.5 font-heading text-[20px] font-bold no-underline sm:text-[22px]"><Logo size={34} />{name}</Link>
+      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-2 px-4 py-[18px] sm:gap-4 sm:px-8">
+        <Link href="/" className="inline-flex min-w-0 shrink items-center gap-2 font-heading text-[18px] font-bold no-underline sm:gap-2.5 sm:text-[22px]"><Logo size={34} /><span className="truncate">{name}</span></Link>
 
-        <div className="flex items-center gap-4 sm:gap-7">
-          <nav className="hidden items-center gap-7 font-medium md:flex" aria-label="Main">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-7">
+          <nav className="hidden items-center gap-7 font-medium lg:flex" aria-label="Main">
             {links.map(({href, label}, i) => (
               <Fragment key={href}>
                 <Link
@@ -114,7 +115,7 @@ export default function Header({name, categories = []}: {name: string; categorie
             )}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             {mounted && <SignedIn><UserButton userProfileMode="navigation" userProfileUrl="/account" /></SignedIn>}
             <Link
               ref={cartRef}
@@ -128,7 +129,7 @@ export default function Header({name, categories = []}: {name: string; categorie
             </Link>
             <button
               type="button"
-              className="inline-flex size-10 items-center justify-center rounded-lg border border-line bg-white text-ink md:hidden"
+              className="inline-flex size-10 items-center justify-center rounded-lg border border-line bg-white text-ink lg:hidden"
               aria-label={open ? 'Close menu' : 'Open menu'}
               aria-expanded={open}
               aria-controls="mobile-menu"
@@ -141,7 +142,7 @@ export default function Header({name, categories = []}: {name: string; categorie
       </div>
 
       {open && (
-        <nav id="mobile-menu" ref={menuRef} className="absolute inset-x-0 top-full border-b border-line bg-white px-5 pb-3 pt-1 shadow-lg md:hidden" aria-label="Mobile">
+        <nav id="mobile-menu" ref={menuRef} className="absolute inset-x-0 top-full max-h-[calc(100dvh-80px)] overflow-y-auto overscroll-contain border-b border-line bg-white px-5 pb-3 pt-1 shadow-lg lg:hidden" aria-label="Mobile">
           <ul className="m-0 flex list-none flex-col p-0">
             {links.map(({href, label, Icon}, i) => (
               <Fragment key={href}>
@@ -155,15 +156,30 @@ export default function Header({name, categories = []}: {name: string; categorie
                   </Link>
                 </li>
                 {i === 0 && categories.length > 1 && (
-                  <li className="border-b border-line pb-2">
-                    <div className="pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-mute">Categories</div>
-                    <ul className="m-0 flex list-none flex-col p-0">
-                      {categories.map((c) => (
-                        <li key={c.slug}>
-                          <Link href={`/guides?category=${c.slug}`} className="flex items-center justify-between py-2.5 font-medium no-underline hover:text-accent"><span>{c.title}</span><span className="text-sm font-normal text-mute">{c.count}</span></Link>
+                  <li>
+                    <button
+                      type="button"
+                      aria-expanded={mobileCatOpen}
+                      aria-controls="mobile-category-menu"
+                      onClick={() => setMobileCatOpen((v) => !v)}
+                      className="flex w-full items-center gap-3 py-3 text-left font-medium transition-colors hover:text-accent"
+                    >
+                      <LayoutGrid size={18} aria-hidden="true" />
+                      <span>Categories</span>
+                      <ChevronDown size={16} aria-hidden="true" className={`ml-auto transition-transform ${mobileCatOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    {mobileCatOpen && (
+                      <ul id="mobile-category-menu" className="m-0 flex list-none flex-col p-0 pl-[30px]">
+                        {categories.map((c) => (
+                          <li key={c.slug}>
+                            <Link href={`/guides?category=${c.slug}`} className="flex items-center justify-between py-2.5 font-medium no-underline hover:text-accent"><span>{c.title}</span><span className="text-sm font-normal text-mute">{c.count}</span></Link>
+                          </li>
+                        ))}
+                        <li>
+                          <Link href="/guides" className="flex items-center py-2.5 font-semibold no-underline hover:text-accent">All guides</Link>
                         </li>
-                      ))}
-                    </ul>
+                      </ul>
+                    )}
                   </li>
                 )}
               </Fragment>

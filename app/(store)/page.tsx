@@ -14,7 +14,7 @@ import HeroIntro from '@/components/HeroIntro'
 import {btnPrimary, eyebrow, wrap} from '@/lib/ui'
 
 // Re-generated at most every 60 seconds, and instantly when the Sanity webhook fires.
-export const revalidate = 60
+export const revalidate = 30
 
 export default async function Home() {
   const [s, products, bundles, cats] = await Promise.all([q<Settings>(settingsQ), q<Prod[]>(productsQ), q<Bundle[]>(bundlesQ), getCategories()])
