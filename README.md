@@ -39,4 +39,5 @@ Open `/studio` on your site and sign in with Sanity. Everything below is editabl
 - Tighten the CSP: it allows inline scripts for Next and Clerk; move to nonces once stable, and add your Clerk custom domain.
 - Add `/api/*` and `/studio` monitoring (Sentry) and enable Neon backups.
 - Have the Terms, Refund and Privacy text reviewed for your situation.
-- Not included yet: receipt emails (Resend), an admin orders view, discount codes, and a polished Three.js scene.
+- Receipt and contact emails go through Resend. Run `db/006_receipts.sql`, then set `RESEND_API_KEY`, `EMAIL_FROM` (a sender on your verified domain) and `SUPPORT_EMAIL` on Vercel. They are optional: without them the store works and just skips email.
+- Not included yet: discount codes and a polished Three.js scene.

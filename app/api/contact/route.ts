@@ -4,6 +4,8 @@ import {z} from 'zod'
 import {db} from '@/lib/db'
 import {allow} from '@/lib/limit'
 import {sameOrigin} from '@/lib/origin'
+import {defer} from '@/lib/mail'
+import {notifyContact} from '@/lib/emails'
 
 const clean = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim()
 const body = z.object({
@@ -28,8 +30,10 @@ export async function POST(req: Request) {
     // Bots get a success response so they do not learn what tripped them, but nothing is saved.
     if (d.website || (d.startedAt && Date.now() - d.startedAt < 3000)) return NextResponse.json({ok: true})
     const {userId} = await auth()
-    await db()`insert into contact_messages (name, email, topic, order_ref, message, clerk_user_id)
-      values (${d.name}, ${d.email}, ${d.topic}, ${d.orderRef || null}, ${d.message}, ${userId ?? null})`
+    const [row] = await db()`insert into contact_messages (name, email, topic, order_ref, message, clerk_user_id)
+      values (${d.name}, ${d.email}, ${d.topic}, ${d.orderRef || null}, ${d.message}, ${userId ?? null}) returning id`
+    // Best-effort notification to support. The message is already saved, so a mail problem never changes the response.
+    if (row?.id) defer(() => notifyContact({id: String(row.id), name: d.name, email: d.email, topic: d.topic, orderRef: d.orderRef, message: d.message}))
     return NextResponse.json({ok: true}, {status: 201})
   } catch (e) {
     console.error('[contact]', e instanceof Error ? e.message : e)

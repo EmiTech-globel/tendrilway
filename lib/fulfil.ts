@@ -1,6 +1,8 @@
 import 'server-only'
 import {db} from './db'
 import {verify} from './paystack'
+import {defer} from './mail'
+import {sendReceipt} from './emails'
 
 export type FulfilResult =
   | {ok: true}
@@ -37,5 +39,8 @@ export async function fulfil(reference: string): Promise<FulfilResult> {
   await sql`insert into entitlements (clerk_user_id, product_slug, order_id)
     select ${order.clerk_user_id}, product_slug, order_id from order_items where order_id = ${order.id}
     on conflict do nothing`
+  // Email is best-effort and runs after the response: a mail failure can never fail the webhook or the success page.
+  // sendReceipt claims the order atomically, so repeated calls (webhook, success page, admin re-check) send only one receipt.
+  defer(() => sendReceipt(order.id as string))
   return {ok: true}
 }

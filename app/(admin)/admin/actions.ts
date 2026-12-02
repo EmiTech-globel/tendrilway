@@ -7,6 +7,7 @@ import {isAdmin} from '@/lib/admin'
 import {logAdmin} from '@/lib/admin-data'
 import {refund} from '@/lib/paystack'
 import {fulfil} from '@/lib/fulfil'
+import {resendReceipt as sendReceiptAgain} from '@/lib/emails'
 import {q} from '@/lib/sanity'
 
 const uuid = /^[0-9a-f-]{36}$/
@@ -78,4 +79,15 @@ export async function recheckPayment(formData: FormData) {
   await logAdmin(admin, 'recheck_payment', id, {reference: order.reference, ok: result.ok, reason: result.ok ? null : result.reason})
   revalidatePath('/admin/orders'); revalidatePath(`/admin/orders/${id}`); revalidatePath('/admin')
   redirect(result.ok ? `/admin/orders/${id}?done=rechecked` : `/admin/orders/${id}?error=recheck&reason=${result.reason}`)
+}
+
+// For customers who say the receipt never arrived. Sends it again even if one went out before.
+export async function resendReceipt(formData: FormData) {
+  const admin = await adminId()
+  const id = str(formData, 'id')
+  if (!uuid.test(id)) throw new Error('bad input')
+  const sent = await sendReceiptAgain(id)
+  await logAdmin(admin, 'resend_receipt', id, {sent})
+  revalidatePath(`/admin/orders/${id}`)
+  redirect(sent ? `/admin/orders/${id}?done=receipt` : `/admin/orders/${id}?error=receipt_failed`)
 }

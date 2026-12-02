@@ -4,7 +4,6 @@ import {settingsQ, productsQ, bundlesQ, naira, type Settings, type Prod, type Bu
 import ProductCard from '@/components/ProductCard'
 import {getCategories} from '@/lib/categories'
 import CategoryCards from '@/components/CategoryCards'
-import CategoryShelf from '@/components/CategoryShelf'
 import {siteUrl} from '@/lib/site'
 import Reveal from '@/components/Reveal'
 import {ChevronRight} from 'lucide-react'
@@ -23,9 +22,7 @@ export default async function Home() {
   const feat = bundles.find((b) => b.featured)
   const categories = cats
   const multi = categories.length > 1
-  const latest = products.slice(0, multi ? 4 : 8)
-  const shelves = categories.map((c) => ({cat: c, guides: products.filter((p) => p.categorySlug === c.slug)})).filter((x) => x.guides.length > 0)
-  const loose = products.filter((p) => !p.categorySlug)
+  const latest = products.slice(0, 8)
   const jsonLd = {'@context': 'https://schema.org', '@type': 'WebSite', name: s?.name, url: siteUrl(), potentialAction: {'@type': 'SearchAction', target: `${siteUrl()}/guides?q={search_term_string}`, 'query-input': 'required name=search_term_string'}}
   const worth = feat ? feat.items.reduce((n, p) => n + p.price, 0) : 0
   const save = feat && worth > feat.price ? Math.round((1 - feat.price / worth) * 100) : 0
@@ -53,7 +50,7 @@ export default async function Home() {
         </div>
       )}
 
-      {multi ? (
+      {multi && (
         <>
           <section id="categories" className={`${wrap} pb-2 pt-14 sm:pt-[72px]`}>
             <div className="mb-8 flex items-end justify-between gap-4">
@@ -65,7 +62,7 @@ export default async function Home() {
             <CategoryCards categories={categories} />
           </section>
 
-          <section id="guides" className={`${wrap} pb-2 pt-12`}>
+          <section id="new" className={`${wrap} pb-2 pt-12`}>
             <div className="mb-5 flex items-end justify-between gap-4">
               <h2 className="font-heading text-[26px] font-bold tracking-[-0.02em] sm:text-[30px]">New arrivals</h2>
               <Link href="/guides?sort=new" className="inline-flex items-center gap-1 whitespace-nowrap pb-1 font-semibold no-underline">
@@ -76,39 +73,25 @@ export default async function Home() {
               {[...products].sort((a, b) => (a._createdAt < b._createdAt ? 1 : -1)).slice(0, 4).map((p) => <ProductCard key={p._id} p={p} rating={ratings[p.slug]} />)}
             </Reveal>
           </section>
-
-          <div className={`${wrap} flex flex-col gap-14 pb-6 pt-14`}>
-            {shelves.map(({cat, guides}) => <CategoryShelf key={cat.slug} cat={cat} guides={guides} ratings={ratings} />)}
-            {loose.length > 0 && <CategoryShelf cat={{title: 'More guides', slug: '', count: loose.length}} guides={loose} ratings={ratings} />}
-          </div>
         </>
-      ) : (
-      <section id="guides" className={`${wrap} pb-6 pt-14 sm:pt-[72px]`}>
-        <div className={`flex items-end justify-between gap-4 ${categories.length > 1 ? 'mb-5' : 'mb-8'}`}>
-          <h2 className="font-heading text-[32px] font-bold tracking-[-0.02em] sm:text-[38px]">All guides</h2>
-          <Link href="/guides" className="inline-flex items-center gap-1 whitespace-nowrap pb-1.5 font-semibold no-underline">
+      )}
+
+      <section id="guides" className={`${wrap} pb-6 ${multi ? 'pt-12' : 'pt-14 sm:pt-[72px]'}`}>
+        <div className={`flex items-end justify-between gap-4 ${multi ? 'mb-5' : 'mb-8'}`}>
+          <h2 className={`font-heading font-bold tracking-[-0.02em] ${multi ? 'text-[26px] sm:text-[30px]' : 'text-[32px] sm:text-[38px]'}`}>All guides</h2>
+          <Link href="/guides?view=all" className="inline-flex items-center gap-1 whitespace-nowrap pb-1.5 font-semibold no-underline">
             View all<ChevronRight size={18} aria-hidden="true" />
           </Link>
         </div>
-        {categories.length > 1 && (
-          <nav aria-label="Browse by category" className="-mx-5 mb-8 flex gap-2.5 overflow-x-auto px-5 pb-1 text-sm font-medium sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-            <Link href="/guides" className="shrink-0 whitespace-nowrap rounded-full bg-accent px-4 py-2 text-white no-underline hover:text-white">All</Link>
-            {categories.slice(0, 6).map((c) => (
-              <Link key={c.slug} href={`/guides?category=${c.slug}`} className="shrink-0 whitespace-nowrap rounded-full bg-card px-4 py-2 text-ink no-underline hover:bg-line hover:text-ink">{c.title}</Link>
-            ))}
-            {categories.length > 6 && <Link href="/guides" className="shrink-0 whitespace-nowrap rounded-full px-4 py-2 font-semibold underline">More</Link>}
-          </nav>
-        )}
         <Reveal className="grid grid-cols-[repeat(auto-fill,minmax(min(250px,100%),1fr))] gap-6">
           {latest.map((p) => <ProductCard key={p._id} p={p} rating={ratings[p.slug]} />)}
         </Reveal>
         {products.length > latest.length && (
           <div className="mt-8 flex justify-center">
-            <Link href="/guides" className={btnPrimary}>View all {products.length} guides</Link>
+            <Link href="/guides?view=all" className={btnPrimary}>View all {products.length} guides</Link>
           </div>
         )}
       </section>
-      )}
 
       {feat && (
         <section className={`${wrap} py-12`}>

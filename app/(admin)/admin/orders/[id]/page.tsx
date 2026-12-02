@@ -3,7 +3,7 @@ import {notFound} from 'next/navigation'
 import {getOrder} from '@/lib/admin-data'
 import {formatOrderNo} from '@/lib/orders'
 import {PageHead, StatusBadge, Table, btnCls, card, ngn, td, th, when} from '@/components/admin/ui'
-import {grantAccess, recheckPayment, refundOrder, revokeAccess} from '../../actions'
+import {grantAccess, recheckPayment, refundOrder, resendReceipt, revokeAccess} from '../../actions'
 
 export const metadata = {title: 'Order'}
 
@@ -12,6 +12,8 @@ const notices: Record<string, [string, boolean]> = {
   confirm: ['Tick the confirmation box first.', true], state: ['Only paid orders can be refunded.', true],
   rechecked: ['Paystack confirmed this payment. The order is now paid and access was granted.', false],
   recheck: ['Paystack did not confirm this payment.', true],
+  receipt: ['Receipt email sent.', false],
+  receipt_failed: ['The receipt could not be sent. Check that RESEND_API_KEY and EMAIL_FROM are set in Vercel and that the sending domain is verified in Resend. The server logs have the reason.', true],
   paystack: ['Paystack did not accept the refund. Nothing was changed. Check the Paystack dashboard, or the server logs for the reason.', true],
 }
 
@@ -72,6 +74,16 @@ export default async function OrderPage({params, searchParams}: {params: Promise
               ))}
             </tbody>
           </Table>
+
+          {order.status === 'paid' && (
+            <div className={`${card} mt-6 flex flex-wrap items-center justify-between gap-4`}>
+              <div className="min-w-0 flex-[1_1_260px]">
+                <h2 className="mb-1 font-heading text-lg font-bold">Receipt email</h2>
+                <p className="break-all text-sm text-mute">{order.receipt_sent_at ? `Sent ${when(order.receipt_sent_at)} to ${order.email}.` : `Not sent yet to ${order.email}.`}</p>
+              </div>
+              <form action={resendReceipt}><input type="hidden" name="id" value={order.id} /><button className={`${btnCls} bg-white text-ink ring-1 ring-line`}>{order.receipt_sent_at ? 'Send receipt again' : 'Send receipt'}</button></form>
+            </div>
+          )}
 
           {order.status === 'paid' && (
             <div className={`${card} mt-6`}>

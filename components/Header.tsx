@@ -156,13 +156,13 @@ export default function Header({name, categories = []}: {name: string; categorie
                   </Link>
                 </li>
                 {i === 0 && categories.length > 1 && (
-                  <li>
+                  <li className="border-b border-line">
                     <button
                       type="button"
                       aria-expanded={mobileCatOpen}
                       aria-controls="mobile-category-menu"
                       onClick={() => setMobileCatOpen((v) => !v)}
-                      className="flex w-full items-center gap-3 py-3 text-left font-medium transition-colors hover:text-accent"
+                      className="flex w-full items-center gap-3 border-0 bg-transparent px-0 py-3 text-left font-medium transition-colors hover:text-accent"
                     >
                       <LayoutGrid size={18} aria-hidden="true" />
                       <span>Categories</span>

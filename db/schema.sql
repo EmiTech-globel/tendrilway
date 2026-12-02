@@ -77,3 +77,5 @@ create table if not exists contact_messages (
   created_at timestamptz not null default now()
 );
 create index if not exists contact_messages_status_idx on contact_messages (status, created_at desc);
+-- Receipt emails (see db/006_receipts.sql).
+alter table orders add column if not exists receipt_sent_at timestamptz;
