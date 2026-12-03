@@ -1,24 +1,27 @@
 import Link from 'next/link'
 import {Download, Search} from 'lucide-react'
-import {listOrders, normStatus} from '@/lib/admin-data'
+import {listOrders, normDay, normStatus} from '@/lib/admin-data'
 import {formatOrderNo} from '@/lib/orders'
 import {Pager, PageHead, StatusBadge, Table, btnCls, inputCls, ngn, td, th, when} from '@/components/admin/ui'
 
 export const metadata = {title: 'Orders'}
 
-export default async function Orders({searchParams}: {searchParams: Promise<{status?: string; q?: string; page?: string}>}) {
+export default async function Orders({searchParams}: {searchParams: Promise<{status?: string; q?: string; page?: string; from?: string; to?: string}>}) {
   const sp = await searchParams
   const status = normStatus(sp.status), q = (sp.q ?? '').slice(0, 80)
   const page = Math.max(1, Math.min(1000, parseInt(sp.page ?? '1', 10) || 1))
-  const {rows, total, size} = await listOrders({status, q, page})
+  const from = normDay(sp.from), to = normDay(sp.to)
+  const {rows, total, size} = await listOrders({status, q, page, from, to})
   const qs = (p: number) => {
     const s = new URLSearchParams()
     if (status) s.set('status', status)
     if (q) s.set('q', q)
+    if (from) s.set('from', from)
+    if (to) s.set('to', to)
     if (p > 1) s.set('page', String(p))
     return `/admin/orders${s.toString() ? `?${s}` : ''}`
   }
-  const exportQs = new URLSearchParams({...(status ? {status} : {}), ...(q ? {q} : {})}).toString()
+  const exportQs = new URLSearchParams({...(status ? {status} : {}), ...(q ? {q} : {}), ...(from ? {from} : {}), ...(to ? {to} : {})}).toString()
   return (
     <>
       <PageHead title="Orders" sub={`${total} ${total === 1 ? 'order' : 'orders'}`}>
@@ -34,8 +37,10 @@ export default async function Orders({searchParams}: {searchParams: Promise<{sta
           <option value="">All statuses</option>
           {['paid', 'pending', 'failed', 'refunded'].map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}
         </select>
+        <label className="flex items-center gap-2 text-sm text-mute">From<input type="date" name="from" defaultValue={from} className={inputCls} aria-label="From date" /></label>
+        <label className="flex items-center gap-2 text-sm text-mute">To<input type="date" name="to" defaultValue={to} className={inputCls} aria-label="To date" /></label>
         <button className={`${btnCls} bg-accent text-white`}>Filter</button>
-        {(status || q) && <Link href="/admin/orders" className="text-sm font-semibold">Clear</Link>}
+        {(status || q || from || to) && <Link href="/admin/orders" className="text-sm font-semibold">Clear</Link>}
       </form>
 
       <Table>

@@ -3,7 +3,7 @@ import {notFound} from 'next/navigation'
 import {getOrder} from '@/lib/admin-data'
 import {formatOrderNo} from '@/lib/orders'
 import {PageHead, StatusBadge, Table, btnCls, card, ngn, td, th, when} from '@/components/admin/ui'
-import {grantAccess, recheckPayment, refundOrder, resendReceipt, revokeAccess} from '../../actions'
+import {grantAccess, recheckPayment, refundOrder, resendReceipt, revokeAccess, saveOrderNote} from '../../actions'
 
 export const metadata = {title: 'Order'}
 
@@ -13,6 +13,7 @@ const notices: Record<string, [string, boolean]> = {
   rechecked: ['Paystack confirmed this payment. The order is now paid and access was granted.', false],
   recheck: ['Paystack did not confirm this payment.', true],
   receipt: ['Receipt email sent.', false],
+  note: ['Note saved.', false],
   receipt_failed: ['The receipt could not be sent. Check that RESEND_API_KEY and EMAIL_FROM are set in Vercel and that the sending domain is verified in Resend. The server logs have the reason.', true],
   paystack: ['Paystack did not accept the refund. Nothing was changed. Check the Paystack dashboard, or the server logs for the reason.', true],
 }
@@ -76,6 +77,13 @@ export default async function OrderPage({params, searchParams}: {params: Promise
               ))}
             </tbody>
           </Table>
+
+          <form action={saveOrderNote} className={`${card} mt-6 flex flex-col gap-3`}>
+            <input type="hidden" name="id" value={order.id} />
+            <div><h2 className="mb-1 font-heading text-lg font-bold">Internal note</h2><p className="text-sm text-mute">Only you can see this. It is never shown to the customer.</p></div>
+            <textarea name="note" defaultValue={order.admin_note ?? ''} maxLength={1000} rows={3} aria-label="Internal note" placeholder="For example: paid by bank transfer, customer asked for a refund on 5 Dec" className="w-full rounded-lg border border-field bg-white px-3.5 py-2.5 text-sm text-ink" />
+            <div><button className={`${btnCls} bg-white text-ink ring-1 ring-line`}>Save note</button></div>
+          </form>
 
           {order.status === 'paid' && (
             <div className={`${card} mt-6 flex flex-wrap items-center justify-between gap-4`}>

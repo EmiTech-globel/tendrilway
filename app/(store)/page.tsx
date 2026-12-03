@@ -50,14 +50,14 @@ export default async function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd).replace(/</g, '\\u003c')}} />
-      <section className={`${wrap} flex flex-wrap items-center gap-12 pb-14 pt-12 sm:pt-[72px]`}>
+      <section className={`${wrap} flex flex-wrap items-center gap-12 pb-14 pt-12 sm:pt-18`}>
         <HeroIntro className="flex min-w-0 flex-[1_1_480px] flex-col gap-5">
           <span data-intro className={eyebrow}>{s?.tagline}</span>
-          <h1 data-intro className="font-heading text-[clamp(36px,5vw,56px)] font-bold leading-[1.05] tracking-[-0.025em]">{s?.heroTitle}</h1>
-          <p data-intro className="max-w-[520px] text-[19px] text-body">{s?.heroSubtitle}</p>
+          <h1 data-intro className="font-heading text-[clamp(36px,5vw,56px)] font-bold leading-[1.05] tracking-tight">{s?.heroTitle}</h1>
+          <p data-intro className="max-w-130 text-[19px] text-body">{s?.heroSubtitle}</p>
           <div data-intro className="flex flex-wrap items-center gap-4">
             <Link href="/guides" className={btnPrimary}>Browse all guides</Link>
-            <Link href="/bundles" className="px-2 py-[15px] font-semibold">See bundles</Link>
+            <Link href="/bundles" className="px-2 py-3.75 font-semibold">See bundles</Link>
           </div>
         </HeroIntro>
         <HeroScene title={hero?.title ?? s?.name ?? 'Your guide'} color={hero?.coverColor} image={hero?.coverUrl} />
@@ -73,7 +73,7 @@ export default async function Home() {
 
       {multi && (
         <>
-          <section id="categories" className={`${wrap} pb-2 pt-14 sm:pt-[72px]`}>
+          <section id="categories" className={`${wrap} pb-2 pt-14 sm:pt-18`}>
             <div className="mb-8 flex items-end justify-between gap-4">
               <h2 className="font-heading text-[32px] font-bold tracking-[-0.02em] sm:text-[38px]">Browse by category</h2>
               <Link href="/guides" className="inline-flex items-center gap-1 whitespace-nowrap pb-1.5 font-semibold no-underline">
@@ -97,7 +97,7 @@ export default async function Home() {
         </>
       )}
 
-      <section id="guides" className={`${wrap} pb-6 ${multi ? 'pt-12' : 'pt-14 sm:pt-[72px]'}`}>
+      <section id="guides" className={`${wrap} pb-6 ${multi ? 'pt-12' : 'pt-14 sm:pt-18'}`}>
         <div className={`flex items-end justify-between gap-4 ${multi ? 'mb-5' : 'mb-8'}`}>
           <h2 className={`font-heading font-bold tracking-[-0.02em] ${multi ? 'text-[26px] sm:text-[30px]' : 'text-[32px] sm:text-[38px]'}`}>All guides</h2>
           <Link href="/guides?view=all" className="inline-flex items-center gap-1 whitespace-nowrap pb-1.5 font-semibold no-underline">
@@ -121,7 +121,7 @@ export default async function Home() {
               <h2 className="mb-2 font-heading text-[28px] font-bold leading-[1.1] sm:text-[34px]">{feat.title}</h2>
               <p className="text-[17px]">{feat.summary}{save > 0 && ` Save ${save}%.`}</p>
             </div>
-            <Link href="/bundles" className="inline-flex items-center justify-center rounded-[10px] bg-white px-7 py-[15px] font-semibold text-ink no-underline transition hover:text-ink hover:brightness-95">
+            <Link href="/bundles" className="inline-flex items-center justify-center rounded-[10px] bg-white px-7 py-3.75 font-semibold text-ink no-underline transition hover:text-ink hover:brightness-95">
               Get the bundle for {naira(feat.price)}
             </Link>
           </div>

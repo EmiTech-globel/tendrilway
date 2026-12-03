@@ -81,6 +81,17 @@ export async function recheckPayment(formData: FormData) {
   redirect(result.ok ? `/admin/orders/${id}?done=rechecked` : `/admin/orders/${id}?error=recheck&reason=${result.reason}`)
 }
 
+export async function saveOrderNote(formData: FormData) {
+  const admin = await adminId()
+  const id = str(formData, 'id')
+  if (!uuid.test(id)) throw new Error('bad input')
+  const note = str(formData, 'note').replace(/\r\n/g, '\n').trim().slice(0, 1000)
+  await db()`update orders set admin_note = ${note || null} where id = ${id}`
+  await logAdmin(admin, 'order_note', id, {length: note.length})
+  revalidatePath(`/admin/orders/${id}`)
+  redirect(`/admin/orders/${id}?done=note`)
+}
+
 // For customers who say the receipt never arrived. Sends it again even if one went out before.
 export async function resendReceipt(formData: FormData) {
   const admin = await adminId()

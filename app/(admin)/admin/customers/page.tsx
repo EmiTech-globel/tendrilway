@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import {Search} from 'lucide-react'
+import {Download, Search} from 'lucide-react'
 import {listCustomers} from '@/lib/admin-data'
 import {Pager, PageHead, Table, btnCls, inputCls, ngn, td, th, when} from '@/components/admin/ui'
 
@@ -13,7 +13,9 @@ export default async function Customers({searchParams}: {searchParams: Promise<{
   const hrefFor = (p: number) => { const s = new URLSearchParams(); if (q) s.set('q', q); if (p > 1) s.set('page', String(p)); return `/admin/customers${s.toString() ? `?${s}` : ''}` }
   return (
     <>
-      <PageHead title="Customers" sub={`${total} ${total === 1 ? 'customer' : 'customers'} who have placed an order`} />
+      <PageHead title="Customers" sub={`${total} ${total === 1 ? 'customer' : 'customers'} who have placed an order`}>
+        <a href={`/admin/customers/export${q ? `?${new URLSearchParams({q})}` : ''}`} className={`${btnCls} bg-white text-ink ring-1 ring-line`}><Download size={16} className="mr-2" aria-hidden="true" />Export CSV</a>
+      </PageHead>
       <form className="mb-5 flex flex-wrap items-center gap-3" role="search">
         <div className="relative min-w-0 flex-[1_1_240px]">
           <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-mute" />
@@ -22,6 +24,7 @@ export default async function Customers({searchParams}: {searchParams: Promise<{
         <button className={`${btnCls} bg-accent text-white`}>Search</button>
         {q && <Link href="/admin/customers" className="text-sm font-semibold">Clear</Link>}
       </form>
+      <p className="mb-4 max-w-[640px] text-xs text-mute">The export lists customers with at least one paid order. Use their emails for their purchases and updates to guides they own. Only send promotions to people who agreed to receive them.</p>
       <Table>
         <thead><tr className="border-b border-line"><th className={th}>Customer</th><th className={th}>Paid orders</th><th className={th}>Total spent</th><th className={th}>Last order</th></tr></thead>
         <tbody>

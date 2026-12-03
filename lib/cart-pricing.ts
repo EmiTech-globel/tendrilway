@@ -2,6 +2,7 @@ import 'server-only'
 import {z} from 'zod'
 import {q} from '@/lib/sanity'
 import type {PricedLine} from '@/lib/discount-rules'
+import {splitProportional, type Part} from '@/lib/allocation'
 
 export const cartItems = z.array(z.object({type: z.enum(['product', 'bundle']), slug: z.string().regex(/^[a-z0-9-]{1,80}$/)})).min(1).max(20)
 export type CartItems = z.infer<typeof cartItems>
@@ -10,7 +11,7 @@ type Row = {title: string; slug: string; price: number}
 type BundleRow = {title: string; slug: string; price: number; items: (Row & {active?: boolean} | null)[] | null}
 
 export type PricedCart =
-  | {ok: true; grant: Map<string, string>; lines: PricedLine[]; subtotalKobo: number}
+  | {ok: true; grant: Map<string, string>; lines: PricedLine[]; parts: Part[]; subtotalKobo: number}
   | {ok: false; error: 'item_unavailable' | 'bad_total'}
 
 // Prices come from Sanity on the server. Anything the browser sends about price is ignored.
@@ -38,5 +39,14 @@ export async function priceCart(items: CartItems): Promise<PricedCart> {
   ]
   const subtotalKobo = lines.reduce((n, l) => n + l.kobo, 0)
   if (!subtotalKobo) return {ok: false, error: 'bad_total'}
-  return {ok: true, grant, lines, subtotalKobo}
+  // Which guide each kobo belongs to: a guide line is its own guide, a bundle line is split between its guides by list price.
+  const parts: Part[] = [
+    ...products.map((p) => ({lineType: 'product' as const, lineSlug: p.slug, itemSlug: p.slug, kobo: Math.round(p.price * 100)})),
+    ...bundles.flatMap((b) => {
+      const its = liveItems(b)
+      const split = splitProportional(Math.round(b.price * 100), its.map((p) => Math.round(p.price * 100)))
+      return its.map((p, i) => ({lineType: 'bundle' as const, lineSlug: b.slug, itemSlug: p.slug, kobo: split[i]}))
+    }),
+  ]
+  return {ok: true, grant, lines, parts, subtotalKobo}
 }

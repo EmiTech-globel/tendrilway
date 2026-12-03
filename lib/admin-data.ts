@@ -49,29 +49,44 @@ export async function overview() {
   }
 }
 
-export type OrderFilter = {status: string; q: string; page: number; size?: number}
+// Date filters are plain days (YYYY-MM-DD) read as Lagos time (UTC+1). "to" includes that whole day.
+export const dayRe = /^\d{4}-\d{2}-\d{2}$/
+export const normDay = (s?: string | null) => (s && dayRe.test(s) && !Number.isNaN(new Date(`${s}T00:00:00+01:00`).getTime()) ? s : '')
+export function lagosRange(from?: string | null, to?: string | null): {from: string | null; to: string | null} {
+  const f = normDay(from), t = normDay(to)
+  return {
+    from: f ? new Date(`${f}T00:00:00+01:00`).toISOString() : null,
+    to: t ? new Date(new Date(`${t}T00:00:00+01:00`).getTime() + 86_400_000).toISOString() : null,
+  }
+}
+
+export type OrderFilter = {status: string; q: string; page: number; size?: number; from?: string; to?: string}
 const statuses = ['pending', 'paid', 'failed', 'refunded']
 export const normStatus = (s?: string) => (s && statuses.includes(s) ? s : '')
 
 export async function listOrders(f: OrderFilter) {
-  const size = f.size ?? 20, off = (f.page - 1) * size, q = clean(f.q)
+  const size = f.size ?? 20, off = (f.page - 1) * size, q = clean(f.q), r = lagosRange(f.from, f.to)
   const rows = await db()`select id, order_no, reference, email, amount_kobo, status, created_at, paid_at, clerk_user_id,
       (select count(*)::int from order_items i where i.order_id = orders.id) as items,
       count(*) over()::int as total
     from orders
     where (${f.status}::text = '' or status = ${f.status})
       and (${q}::text = '' or email ilike '%' || ${q} || '%' or reference ilike '%' || ${q} || '%')
+      and (${r.from}::timestamptz is null or created_at >= ${r.from}::timestamptz)
+      and (${r.to}::timestamptz is null or created_at < ${r.to}::timestamptz)
     order by created_at desc limit ${size} offset ${off}`
   return {rows: rows as any[], total: Number(rows[0]?.total ?? 0), size}
 }
 
-export async function exportOrders(f: {status: string; q: string}) {
-  const q = clean(f.q)
-  return (await db()`select o.order_no, o.reference, o.created_at, o.paid_at, o.email, o.status, o.amount_kobo,
+export async function exportOrders(f: {status: string; q: string; from?: string; to?: string}) {
+  const q = clean(f.q), r = lagosRange(f.from, f.to)
+  return (await db()`select o.order_no, o.reference, o.created_at, o.paid_at, o.email, o.status, o.amount_kobo, o.subtotal_kobo, o.discount_code, o.discount_kobo, o.admin_note,
       (select string_agg(title, '; ' order by title) from order_items i where i.order_id = o.id) as items
     from orders o
     where (${f.status}::text = '' or o.status = ${f.status})
       and (${q}::text = '' or o.email ilike '%' || ${q} || '%' or o.reference ilike '%' || ${q} || '%')
+      and (${r.from}::timestamptz is null or o.created_at >= ${r.from}::timestamptz)
+      and (${r.to}::timestamptz is null or o.created_at < ${r.to}::timestamptz)
     order by o.created_at desc limit 5000`) as any[]
 }
 

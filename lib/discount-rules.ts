@@ -6,10 +6,11 @@ export type DiscountRule = {kind: 'percent' | 'fixed'; value: number | string; p
 export type PricedLine = {type: 'product' | 'bundle'; slug: string; kobo: number}
 
 // Money is always whole kobo. A code limited to certain guides only discounts those guide lines (bundles are left at full price).
+export const lineEligible = (d: {product_slugs: string[] | null}, l: {type: 'product' | 'bundle'; slug: string}) =>
+  d.product_slugs ? l.type === 'product' && d.product_slugs.includes(l.slug) : true
+
 export function discountAmount(d: DiscountRule, lines: PricedLine[]): number {
-  const eligible = lines
-    .filter((l) => (d.product_slugs ? l.type === 'product' && d.product_slugs.includes(l.slug) : true))
-    .reduce((n, l) => n + l.kobo, 0)
+  const eligible = lines.filter((l) => lineEligible(d, l)).reduce((n, l) => n + l.kobo, 0)
   if (eligible <= 0) return 0
   const raw = d.kind === 'percent' ? Math.round((eligible * Number(d.value)) / 100) : Number(d.value)
   return Math.max(0, Math.min(raw, eligible))
