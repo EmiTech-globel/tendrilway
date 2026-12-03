@@ -1,3 +1,4 @@
+import type {Metadata} from 'next'
 import Link from 'next/link'
 import {q} from '@/lib/sanity'
 import {settingsQ, productsQ, bundlesQ, naira, type Settings, type Prod, type Bundle} from '@/lib/queries'
@@ -11,6 +12,26 @@ import {ratingsBySlug} from '@/lib/reviews'
 import HeroScene from '@/components/HeroScene'
 import HeroIntro from '@/components/HeroIntro'
 import {btnPrimary, eyebrow, wrap} from '@/lib/ui'
+
+const homeTitle = 'Practical PDF Guides to Solve Problems & Build Skills | Tendrilway'
+const homeDescription = 'Explore practical PDF guides and digital books to solve everyday problems, learn useful skills, make informed decisions, and move forward with confidence.'
+
+export const metadata: Metadata = {
+  title: {absolute: homeTitle},
+  description: homeDescription,
+  alternates: {canonical: '/'},
+  openGraph: {
+    title: homeTitle,
+    description: homeDescription,
+    url: '/',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: homeTitle,
+    description: homeDescription,
+  },
+}
 
 // Re-generated at most every 60 seconds, and instantly when the Sanity webhook fires.
 export const revalidate = 30
