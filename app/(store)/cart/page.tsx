@@ -7,6 +7,7 @@ import {useCart} from '@/store/cart'
 import Cover from '@/components/Cover'
 import {naira} from '@/lib/queries'
 import {btnPrimary, field, label, wrap} from '@/lib/ui'
+import {failureMessages} from '@/lib/discount-rules'
 
 const messages: Record<string, string> = {
   rate_limited: 'Too many attempts. Wait a minute and try again.',
@@ -15,27 +16,52 @@ const messages: Record<string, string> = {
   email_required: 'Your account needs an email address before you can pay.',
   forbidden: 'This web address is not allowed to start a payment. The site owner needs to check the site URL setting.',
   server_error: 'The server could not start the payment. The site owner can find the reason in the server logs.',
+  ...failureMessages,
 }
 
 export default function Cart() {
   const {lines: stored, remove} = useCart()
-  const {user} = useUser()
+  const {user, isSignedIn} = useUser()
   const router = useRouter()
   const [mounted, setMounted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [owned, setOwned] = useState(false)
+  const [codeInput, setCodeInput] = useState('')
+  const [applied, setApplied] = useState<{code: string; discountKobo: number} | null>(null)
+  const [codeError, setCodeError] = useState('')
+  const [applying, setApplying] = useState(false)
   useEffect(() => setMounted(true), [])
   const lines = mounted ? stored : []
-  const total = lines.reduce((n, l) => n + l.price, 0)
+  const subtotal = lines.reduce((n, l) => n + l.price, 0)
+  const discount = applied ? applied.discountKobo / 100 : 0
+  const total = Math.max(0, subtotal - discount)
+  const items = lines.map((l) => ({type: l.type, slug: l.slug}))
+  // A code is worked out for one exact cart, so changing the cart clears it.
+  const cartKey = items.map((i) => `${i.type}:${i.slug}`).join(',')
+  useEffect(() => { setApplied(null); setCodeError('') }, [cartKey])
+
+  async function applyCode() {
+    const code = codeInput.trim()
+    if (!code || applying) return
+    if (!isSignedIn) return router.push('/sign-in?redirect_url=/cart')
+    setApplying(true); setCodeError('')
+    const res = await fetch('/api/discount', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({code, items})})
+    if (res.status === 401) return router.push('/sign-in?redirect_url=/cart')
+    const data = await res.json().catch(() => ({}))
+    if (res.ok && data.ok) { setApplied({code: data.code, discountKobo: data.discountKobo}); setCodeInput('') }
+    else setCodeError(messages[data.error] ?? 'That code could not be applied. Try again.')
+    setApplying(false)
+  }
 
   async function pay() {
     setBusy(true); setError(''); setOwned(false)
-    const res = await fetch('/api/checkout', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({items: lines.map((l) => ({type: l.type, slug: l.slug}))})})
+    const res = await fetch('/api/checkout', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({items, ...(applied ? {code: applied.code} : {})})})
     if (res.status === 401) return router.push('/sign-in?redirect_url=/cart')
     const data = await res.json().catch(() => ({}))
     if (res.ok && data.url) return void (window.location.href = data.url)
     if (data.error === 'already_owned') setOwned(true)
+    else if (String(data.error).startsWith('discount_')) { setApplied(null); setCodeError(messages[data.error] ?? 'That code could not be applied.') }
     else setError(messages[data.error] ?? `Something went wrong. Try again. (${data.error ?? `status ${res.status}`})`)
     setBusy(false)
   }
@@ -82,8 +108,36 @@ export default function Cart() {
 
           <aside className="flex flex-[1_1_300px] flex-col gap-3.5 rounded-[14px] bg-accent p-6 text-white sm:p-7">
             <h2 className="font-heading text-[22px] font-bold">Order summary</h2>
-            <div className="flex justify-between"><span>Subtotal</span><span>{naira(total)}</span></div>
-            <div className="flex justify-between"><span>Discount code</span><span>None applied</span></div>
+            <div className="flex justify-between"><span>Subtotal</span><span>{naira(subtotal)}</span></div>
+            {applied ? (
+              <div className="flex items-start justify-between gap-3">
+                <span className="min-w-0">Discount <span className="break-all font-semibold">({applied.code})</span><br />
+                  <button type="button" onClick={() => { setApplied(null); setCodeError('') }} className="border-0 bg-transparent p-0 text-sm text-white underline">Remove</button>
+                </span>
+                <span className="whitespace-nowrap">-{naira(discount)}</span>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <label htmlFor="discount-code" className="text-sm">Discount code</label>
+                <div className="flex gap-2">
+                  <input
+                    id="discount-code"
+                    type="text"
+                    value={codeInput}
+                    onChange={(e) => { setCodeInput(e.target.value); setCodeError('') }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyCode() } }}
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={40}
+                    placeholder="Enter code"
+                    className={`${field} min-w-0 flex-1 uppercase placeholder:normal-case`}
+                  />
+                  <button type="button" onClick={applyCode} disabled={applying || !codeInput.trim()} className="rounded-lg border border-white/70 bg-transparent px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-60">{applying ? 'Checking...' : 'Apply'}</button>
+                </div>
+                {codeError && <div role="alert" className="rounded-lg bg-white px-3 py-2 text-sm text-[#B3261E]">{codeError}</div>}
+              </div>
+            )}
             <div className="flex justify-between border-t border-white/35 pt-3.5 font-heading text-[26px] font-bold"><span>Total</span><span>{naira(total)}</span></div>
             <button
               type="button"
@@ -91,7 +145,7 @@ export default function Cart() {
               onClick={pay}
               className="rounded-[10px] border-0 bg-white p-[15px] text-[17px] font-semibold text-ink transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {busy ? 'Starting payment...' : 'Pay and download'}
+              {busy ? (total === 0 ? 'Unlocking your guides...' : 'Starting payment...') : total === 0 ? 'Get my guides' : 'Pay and download'}
             </button>
             <div className="text-center text-[13px] text-accent-soft">Instant delivery. Refund terms in the policy.</div>
             {owned && (

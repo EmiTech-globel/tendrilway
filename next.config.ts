@@ -7,7 +7,7 @@ const csp = [
   "img-src 'self' data: blob: https://cdn.sanity.io https://img.clerk.com https://*.r2.cloudflarestorage.com",
   "media-src 'self' blob: https://*.r2.cloudflarestorage.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://clerk.tendrilway.com https://*.clerk.accounts.dev https://*.clerk.com https://*.sanity.io wss://*.sanity.io https://api.paystack.co https://*.r2.cloudflarestorage.com",
+   "connect-src 'self' https://clerk.tendrilway.com https://*.clerk.accounts.dev https://*.clerk.com https://*.protect.clerk.com:* https://*.sanity.io wss://*.sanity.io https://api.paystack.co https://*.r2.cloudflarestorage.com",
   "frame-src https://challenges.cloudflare.com https://checkout.paystack.com",
   "worker-src 'self' blob:",
   "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",

@@ -24,7 +24,7 @@ function shell(name: string, preheader: string, inner: string) {
 </td></tr></table></body></html>`
 }
 
-type OrderRow = {order_no: string | number | null; email: string; amount_kobo: string | number; paid_at: string | Date | null}
+type OrderRow = {order_no: string | number | null; email: string; amount_kobo: string | number; paid_at: string | Date | null; subtotal_kobo?: string | number | null; discount_code?: string | null; discount_kobo?: string | number | null}
 
 async function deliverReceipt(orderId: string, o: OrderRow, idempotencyKey: string): Promise<boolean> {
   const sql = db()
@@ -36,6 +36,9 @@ async function deliverReceipt(orderId: string, o: OrderRow, idempotencyKey: stri
   const site = siteUrl()
   const no = formatOrderNo(o.order_no)
   const total = naira(Number(o.amount_kobo) / 100)
+  const discountKobo = Number(o.discount_kobo ?? 0)
+  const subtotal = naira(Number(o.subtotal_kobo ?? Number(o.amount_kobo) + discountKobo) / 100)
+  const discountText = discountKobo > 0 ? `Discount${o.discount_code ? ` (${o.discount_code})` : ''}: -${naira(discountKobo / 100)}` : ''
   const date = (o.paid_at ? new Date(o.paid_at) : new Date()).toLocaleDateString('en-GB', {timeZone: 'Africa/Lagos', dateStyle: 'medium'})
   const titles = items.map((i) => String(i.title))
   const library = `${site}/library`
@@ -44,12 +47,13 @@ async function deliverReceipt(orderId: string, o: OrderRow, idempotencyKey: stri
 <h1 style="margin:0 0 8px;font-size:24px;line-height:1.2">Thank you for your order</h1>
 <p style="margin:0 0 20px;color:${MUTE}">${no ? `Order ${esc(no)} &middot; ` : ''}Paid ${esc(date)}</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #E3E7EF">${rows}
+${discountKobo > 0 ? `<tr><td style="padding:12px 0 0;color:${MUTE}">Subtotal: ${esc(subtotal)}</td></tr><tr><td style="padding:4px 0 0;color:${MUTE}">${esc(discountText)}</td></tr>` : ''}
 <tr><td style="padding:14px 0 0;font-weight:bold">Total paid: ${esc(total)}</td></tr></table>
 <p style="margin:24px 0"><a href="${library}" style="display:inline-block;background:${ACCENT};color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:10px">Open My library</a></p>
 <p style="margin:0 0 12px">Your guides stay in My library. Sign in with this email address to download them again whenever you like.</p>
 <p style="margin:0;color:${MUTE};font-size:14px">Questions about your order? Just reply to this email. Our <a href="${site}/refunds" style="color:${ACCENT}">refund policy</a> is on the website.</p>`)
   const text = [
-    `Thank you for your order${no ? ` (${no})` : ''}.`, '', `Paid ${date}`, '', ...titles.map((t) => `- ${t}`), '', `Total paid: ${total}`, '',
+    `Thank you for your order${no ? ` (${no})` : ''}.`, '', `Paid ${date}`, '', ...titles.map((t) => `- ${t}`), '', ...(discountKobo > 0 ? [`Subtotal: ${subtotal}`, discountText] : []), `Total paid: ${total}`, '',
     `Open My library: ${library}`, 'Sign in with this email address to download your guides again whenever you like.', '',
     `Questions? Reply to this email. Refund policy: ${site}/refunds`,
   ].join('\n')
@@ -64,7 +68,7 @@ export async function sendReceipt(orderId: string): Promise<boolean> {
   const release = async () => { try { await sql`update orders set receipt_sent_at = null where id = ${orderId}` } catch (e) { console.error('[receipt] could not release claim', e instanceof Error ? e.message : e) } }
   try {
     const [o] = await sql`update orders set receipt_sent_at = now() where id = ${orderId} and status = 'paid' and receipt_sent_at is null
-      returning order_no, email, amount_kobo, paid_at`
+      returning order_no, email, amount_kobo, paid_at, subtotal_kobo, discount_code, discount_kobo`
     if (!o) return false
     try {
       const ok = await deliverReceipt(orderId, o as OrderRow, `receipt-${orderId}`)
@@ -86,7 +90,7 @@ export async function resendReceipt(orderId: string): Promise<boolean> {
   if (!mailReady()) return false
   try {
     const sql = db()
-    const [o] = await sql`select order_no, email, amount_kobo, paid_at from orders where id = ${orderId} and status = 'paid'`
+    const [o] = await sql`select order_no, email, amount_kobo, paid_at, subtotal_kobo, discount_code, discount_kobo from orders where id = ${orderId} and status = 'paid'`
     if (!o) return false
     const ok = await deliverReceipt(orderId, o as OrderRow, `receipt-${orderId}-${Date.now()}`)
     if (ok) await sql`update orders set receipt_sent_at = now() where id = ${orderId}`
