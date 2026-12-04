@@ -49,6 +49,7 @@ export default async function OrderPage({params, searchParams}: {params: Promise
             <dt className="text-mute">Status</dt><dd className="m-0"><StatusBadge status={order.status} /></dd>
             {Number(order.discount_kobo) > 0 && <><dt className="text-mute">Subtotal</dt><dd className="m-0">{ngn(Number(order.subtotal_kobo ?? Number(order.amount_kobo) + Number(order.discount_kobo)))}</dd>
             <dt className="text-mute">Discount</dt><dd className="m-0"><span className="font-mono font-semibold">{order.discount_code}</span> (-{ngn(Number(order.discount_kobo))})</dd></>}
+            {order.terms_accepted_at && <><dt className="text-mute">Agreed to terms</dt><dd className="m-0">{when(order.terms_accepted_at)}</dd></>}
             <dt className="text-mute">Amount</dt><dd className="m-0 font-semibold">{ngn(Number(order.amount_kobo))} {order.currency}{Number(order.amount_kobo) === 0 ? ' (free order)' : ''}</dd>
             <dt className="text-mute">Customer</dt><dd className="m-0 break-all"><Link href={`/admin/customers/${order.clerk_user_id}`}>{order.email}</Link></dd>
             <dt className="text-mute">Created</dt><dd className="m-0">{when(order.created_at)}</dd>

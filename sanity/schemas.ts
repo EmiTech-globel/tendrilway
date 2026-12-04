@@ -12,6 +12,10 @@ const siteSettings = defineType({name: 'siteSettings', title: 'Site settings', t
   defineField({name: 'supportEmail', type: 'string'}),
   defineField({name: 'whatsapp', title: 'WhatsApp number', type: 'string'}),
   defineField({name: 'footerNote', type: 'string'}),
+  defineField({name: 'socialLinks', title: 'Social media links', description: 'Shown in the site footer and shared with Google so it can connect your profiles to the site. Use the full https address of each profile.', type: 'array', of: [defineArrayMember({type: 'object', fields: [
+    defineField({name: 'platform', type: 'string', options: {layout: 'dropdown', list: ['Instagram', 'TikTok', 'X', 'Facebook', 'LinkedIn', 'YouTube', 'Bluesky', 'Pinterest', 'Threads']}, validation: (r) => r.required()}),
+    defineField({name: 'url', title: 'Profile link', type: 'url', validation: (r) => r.required().uri({scheme: ['https']})}),
+  ], preview: {select: {title: 'platform', subtitle: 'url'}}})]}),
 ]})
 
 const product = defineType({name: 'product', title: 'Guide', type: 'document', fields: [
@@ -27,6 +31,7 @@ const product = defineType({name: 'product', title: 'Guide', type: 'document', f
   defineField({name: 'coverImage', title: 'Cover image', type: 'image', options: {hotspot: true}}),
   defineField({name: 'version', type: 'string', initialValue: '1.0'}),
   defineField({name: 'sort', title: 'Sort order (low first)', type: 'number'}),
+  defineField({name: 'heroFeatured', title: 'Show on the home page banner', description: 'Tick this on one guide to show its cover in the big home page banner. Needs a cover image. If none is ticked, the first guide with a cover is used.', type: 'boolean', initialValue: false}),
   defineField({name: 'fileKey', title: 'PDF path in private storage', description: 'For example guides/logo-design.pdf. Never a public link.', type: 'string', validation: (r) => r.required()}),
   body(),
   defineField({name: 'chapters', type: 'array', of: [defineArrayMember({type: 'object', fields: [{name: 'title', type: 'string'}, {name: 'blurb', type: 'string'}]})]}),

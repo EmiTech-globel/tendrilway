@@ -5,13 +5,14 @@ import {formatOrderNo} from './orders'
 import {esc, mailReady, sendMail, supportEmail} from './mail'
 import {naira, settingsQ, type Settings} from './queries'
 import {siteUrl} from './site'
+import {renderBody} from './email-body'
 
 const ACCENT = '#6B63C9'
 const INK = '#0E1726'
 const MUTE = '#5B677A'
 const topicLabel: Record<string, string> = {order: 'Order', download: 'Download', refund: 'Refund', other: 'Other'}
 
-function shell(name: string, preheader: string, inner: string) {
+function shell(name: string, preheader: string, inner: string, footerExtra = '') {
   const site = siteUrl()
   return `<!doctype html><html lang="en"><body style="margin:0;padding:0;background:#F4F5FF">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</span>
@@ -20,7 +21,7 @@ function shell(name: string, preheader: string, inner: string) {
 <tr><td style="padding:28px 28px 0"><img src="${site}/logo-mark-256.png" width="44" height="44" alt="${esc(name)}" style="display:block;border:0;border-radius:10px"></td></tr>
 <tr><td style="padding:16px 28px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:${INK}">${inner}</td></tr>
 </table>
-<p style="max-width:560px;margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:${MUTE}">${esc(name)} &middot; <a href="${site}" style="color:${MUTE}">${site.replace(/^https?:\/\//, '')}</a></p>
+<p style="max-width:560px;margin:16px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:${MUTE}">${esc(name)} &middot; <a href="${site}" style="color:${MUTE}">${site.replace(/^https?:\/\//, '')}</a>${footerExtra ? `<br>${footerExtra}` : ''}</p>
 </td></tr></table></body></html>`
 }
 
@@ -115,4 +116,36 @@ export async function notifyContact(m: {id: string; name: string; email: string;
 <p style="margin:0;color:${MUTE};font-size:14px">Reply to this email to answer the customer, then mark it as replied in <a href="${site}/admin/messages" style="color:${ACCENT}">Admin &rsaquo; Messages</a>.</p>`)
   const text = [`New contact message`, '', ...lines.map(([k, v]) => `${k}: ${v}`), '', m.message, '', `Admin: ${site}/admin/messages`].join('\n')
   return sendMail({to, subject: `Contact (${topic}): ${m.name.replace(/\s+/g, ' ').trim()}`.slice(0, 150), html, text, replyTo: m.email, idempotencyKey: `contact-${m.id}`})
+}
+
+// ---- Newsletter ----
+
+const storeName = async () => (await q<Settings>(settingsQ).catch(() => null))?.name ?? 'TendrilWay'
+
+export async function sendSubscriptionConfirmation(email: string, token: string): Promise<boolean> {
+  if (!mailReady()) return false
+  const name = await storeName()
+  const url = `${siteUrl()}/newsletter/confirm?t=${encodeURIComponent(token)}`
+  const html = shell(name, 'Confirm your email address to finish subscribing', `
+<h1 style="margin:0 0 12px;font-size:24px;line-height:1.2">One more step</h1>
+<p style="margin:0 0 20px">Please confirm your email address so we can send you new guides and updates from ${esc(name)}.</p>
+<p style="margin:0 0 24px"><a href="${url}" style="display:inline-block;background:${ACCENT};color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 26px;border-radius:10px">Confirm subscription</a></p>
+<p style="margin:0;color:${MUTE};font-size:14px">If you did not sign up, ignore this email and you will not be subscribed.</p>`)
+  const text = [`Please confirm your email address to get new guides and updates from ${name}.`, '', `Confirm: ${url}`, '', 'If you did not sign up, ignore this email and you will not be subscribed.'].join('\n')
+  return sendMail({to: email, subject: `Confirm your subscription to ${name}`, html, text, replyTo: supportEmail()})
+}
+
+// One campaign email for one person. Newsletter emails carry that person's own unsubscribe link and the one-click unsubscribe headers
+// that Gmail and Yahoo expect. Update emails to owners of a guide say why they were sent and are not marketing.
+export function renderCampaign(o: {name: string; subject: string; body: string; unsubscribeUrl?: string; reason?: string}) {
+  const {html: bodyHtml, text: bodyText} = renderBody(o.body, ACCENT, INK)
+  const address = process.env.MAIL_ADDRESS?.trim()
+  const lines = [o.reason, address].filter(Boolean) as string[]
+  const footerHtml = [
+    ...lines.map((l) => esc(l)),
+    o.unsubscribeUrl ? `<a href="${esc(o.unsubscribeUrl)}" style="color:${MUTE}">Unsubscribe</a>` : '',
+  ].filter(Boolean).join('<br>')
+  const html = shell(o.name, o.subject, `<h1 style="margin:0 0 16px;font-size:24px;line-height:1.2">${esc(o.subject)}</h1>\n${bodyHtml}`, footerHtml)
+  const text = [o.subject, '', bodyText, '', '--', ...lines, ...(o.unsubscribeUrl ? [`Unsubscribe: ${o.unsubscribeUrl}`] : [])].join('\n')
+  return {html, text}
 }

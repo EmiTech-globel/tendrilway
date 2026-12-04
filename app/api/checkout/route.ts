@@ -13,7 +13,7 @@ import {lineEligible} from '@/lib/discount-rules'
 import {allocateItems} from '@/lib/allocation'
 import {fulfil} from '@/lib/fulfil'
 
-const body = z.object({items: cartItems, code: z.string().max(40).optional()})
+const body = z.object({items: cartItems, code: z.string().max(40).optional(), accepted: z.boolean().optional()})
 const err = (error: string, status: number) => NextResponse.json({error}, {status})
 
 async function handle(req: Request) {
@@ -23,6 +23,7 @@ async function handle(req: Request) {
   if (!(await allow(`checkout:${userId}`))) return err('rate_limited', 429)
   const parsed = body.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return err('bad_request', 400)
+  if (parsed.data.accepted !== true) return err('terms_required', 400)
   const email = (await currentUser())?.primaryEmailAddress?.emailAddress
   if (!email) return err('email_required', 400)
 
@@ -49,8 +50,8 @@ async function handle(req: Request) {
   const free = amountKobo === 0
 
   const reference = `trx_${crypto.randomUUID().replace(/-/g, '')}`
-  const [order] = await sql`insert into orders (reference, clerk_user_id, email, amount_kobo, subtotal_kobo, discount_id, discount_code, discount_kobo, status, paid_at)
-    values (${reference}, ${userId}, ${email}, ${amountKobo}, ${subtotalKobo}, ${discount?.id ?? null}, ${discount?.code ?? null}, ${discount?.kobo ?? 0}, ${free ? 'paid' : 'pending'}, ${free ? new Date().toISOString() : null}) returning id`
+  const [order] = await sql`insert into orders (reference, clerk_user_id, email, amount_kobo, subtotal_kobo, discount_id, discount_code, discount_kobo, status, paid_at, terms_accepted_at)
+    values (${reference}, ${userId}, ${email}, ${amountKobo}, ${subtotalKobo}, ${discount?.id ?? null}, ${discount?.code ?? null}, ${discount?.kobo ?? 0}, ${free ? 'paid' : 'pending'}, ${free ? new Date().toISOString() : null}, now()) returning id`
   // What each guide earned from this order (after any discount), so the admin can see earnings per guide.
   const shares = allocateItems(parts, discount?.kobo ?? 0, (p) => lineEligible({product_slugs: eligibleSlugs}, {type: p.lineType, slug: p.lineSlug}))
   await Promise.all([...grant].map(([slug, title]) => sql`insert into order_items (order_id, product_slug, title, gross_kobo, net_kobo)

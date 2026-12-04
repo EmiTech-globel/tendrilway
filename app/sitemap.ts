@@ -14,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     {url: `${base}/guides`, changeFrequency: 'daily', priority: 0.9},
     {url: `${base}/bundles`, changeFrequency: 'weekly', priority: 0.7},
     {url: `${base}/contact`, changeFrequency: 'yearly', priority: 0.4},
+    {url: `${base}/cookies`, changeFrequency: 'yearly', priority: 0.3},
     ...docs.filter((d) => d.slug).map((d) => d._type === 'product'
       ? {url: `${base}/guides/${d.slug}`, lastModified: d._updatedAt, changeFrequency: 'weekly' as const, priority: 0.8}
       : {url: `${base}/${d.slug}`, lastModified: d._updatedAt, changeFrequency: 'yearly' as const, priority: 0.3}),

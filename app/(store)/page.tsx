@@ -39,12 +39,20 @@ export const revalidate = 30
 export default async function Home() {
   const [s, products, bundles, cats] = await Promise.all([q<Settings>(settingsQ), q<Prod[]>(productsQ), q<Bundle[]>(bundlesQ), getCategories()])
   const ratings = await ratingsBySlug().catch(() => ({} as Record<string, {avg: number; count: number}>))
-  const hero = products.find((p) => p.coverUrl) ?? products[0]
+  const hero = products.find((p) => p.heroFeatured && p.coverUrl) ?? products.find((p) => p.coverUrl) ?? products[0]
   const feat = bundles.find((b) => b.featured)
   const categories = cats
   const multi = categories.length > 1
   const latest = products.slice(0, 8)
-  const jsonLd = {'@context': 'https://schema.org', '@type': 'WebSite', name: s?.name, url: siteUrl(), potentialAction: {'@type': 'SearchAction', target: `${siteUrl()}/guides?q={search_term_string}`, 'query-input': 'required name=search_term_string'}}
+  const site = siteUrl()
+  const sameAs = (s?.socialLinks ?? []).map((l) => l.url).filter((u) => /^https:\/\//.test(u))
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {'@type': 'WebSite', '@id': `${site}/#website`, name: s?.name, url: site, publisher: {'@id': `${site}/#organization`}, potentialAction: {'@type': 'SearchAction', target: `${site}/guides?q={search_term_string}`, 'query-input': 'required name=search_term_string'}},
+      {'@type': 'Organization', '@id': `${site}/#organization`, name: s?.name, url: site, logo: `${site}/logo-mark-256.png`, ...(sameAs.length ? {sameAs} : {}), ...(s?.supportEmail ? {contactPoint: {'@type': 'ContactPoint', contactType: 'customer support', email: s.supportEmail}} : {})},
+    ],
+  }
   const worth = feat ? feat.items.reduce((n, p) => n + p.price, 0) : 0
   const save = feat && worth > feat.price ? Math.round((1 - feat.price / worth) * 100) : 0
   return (

@@ -29,6 +29,30 @@ export async function sendMail(m: Mail): Promise<boolean> {
   }
 }
 
+export type BulkMail = {to: string; subject: string; html: string; text: string; replyTo?: string; headers?: Record<string, string>}
+
+// Sends up to 100 different emails in one Resend call. All or nothing: returns true only when Resend accepted the whole batch.
+// The idempotency key makes a retry of the same batch safe, so nobody gets the same email twice. Never throws.
+export async function sendBatch(msgs: BulkMail[], idempotencyKey: string): Promise<boolean> {
+  const key = process.env.RESEND_API_KEY, from = process.env.EMAIL_FROM
+  if (!key || !from) { console.warn('[mail] RESEND_API_KEY or EMAIL_FROM is not set, batch skipped'); return false }
+  if (msgs.length === 0) return true
+  if (msgs.length > 100) { console.error('[mail] a batch holds at most 100 emails'); return false }
+  try {
+    const res = await fetch('https://api.resend.com/emails/batch', {
+      method: 'POST',
+      headers: {Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey},
+      body: JSON.stringify(msgs.map((m) => ({from, to: [m.to], subject: m.subject, html: m.html, text: m.text, ...(m.replyTo ? {reply_to: m.replyTo} : {}), ...(m.headers ? {headers: m.headers} : {})}))),
+      signal: AbortSignal.timeout(25000),
+    })
+    if (!res.ok) { console.error('[mail] Resend rejected the batch', res.status, (await res.text().catch(() => '')).slice(0, 300)); return false }
+    return true
+  } catch (e) {
+    console.error('[mail] batch failed', e instanceof Error ? e.message : e)
+    return false
+  }
+}
+
 // Runs a task after the response has gone out, so email never slows down or fails a payment page or webhook.
 export function defer(task: () => Promise<unknown>) {
   const run = () => task().catch((e) => console.error('[mail] deferred task failed', e instanceof Error ? e.message : e))

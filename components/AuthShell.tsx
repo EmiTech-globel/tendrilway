@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import Logo from './Logo'
 
 const points = ['Re-download your PDFs any time', 'Get free updates for guides you own', 'Track your orders in one place']
@@ -12,7 +13,12 @@ export default function AuthShell({children}: {children: React.ReactNode}) {
           {points.map((p) => <li key={p}>{p}</li>)}
         </ul>
       </div>
-      <div className="flex flex-[1_1_380px] items-center justify-center rounded-b-[20px] bg-card p-8 sm:p-11 md:rounded-r-[20px] md:rounded-bl-none">{children}</div>
+      <div className="flex flex-[1_1_380px] flex-col items-center justify-center gap-5 rounded-b-[20px] bg-card p-8 sm:p-11 md:rounded-r-[20px] md:rounded-bl-none">
+        {children}
+        <p className="m-0 max-w-[340px] text-center text-xs text-mute">
+          By continuing you agree to our <Link href="/terms" className="underline">Terms</Link>, <Link href="/privacy" className="underline">Privacy policy</Link> and <Link href="/cookies" className="underline">Cookie policy</Link>.
+        </p>
+      </div>
     </div>
   )
 }

@@ -1,15 +1,29 @@
+import type {Metadata} from 'next'
 import Link from 'next/link'
 import {q} from '@/lib/sanity'
 import {P, productsQ, type Prod} from '@/lib/queries'
 import ProductCard from '@/components/ProductCard'
 import CategoryShelf from '@/components/CategoryShelf'
 import GuideFilters from '@/components/GuideFilters'
+import CategorySelect from '@/components/CategorySelect'
 import Reveal from '@/components/Reveal'
 import {ratingsBySlug} from '@/lib/reviews'
 import {btnPrimary, eyebrow, wrap} from '@/lib/ui'
 import { getCategories } from '@/lib/categories'
 
-export const metadata = {title: 'All guides'}
+// Search, sorting and later pages are for people, not for Google, so they are kept out of the index while links on them are still followed.
+// Category pages and the plain shop page are indexable, and ?view=all counts as the plain shop page.
+export async function generateMetadata({searchParams}: {searchParams: Promise<{q?: string; category?: string; sort?: string; page?: string}>}): Promise<Metadata> {
+  const sp = await searchParams
+  const cat = sp.category ? (await getCategories()).find((c) => c.slug === sp.category) : undefined
+  const base = {
+    title: cat ? cat.title : 'All guides',
+    description: cat?.description ?? 'Browse practical PDF guides you can download instantly and keep forever.',
+  }
+  const filtered = !!(sp.q ?? '').trim() || (!!sp.sort && sp.sort !== 'featured') || (!!sp.page && sp.page !== '1')
+  if (filtered) return {...base, robots: {index: false, follow: true}}
+  return {...base, alternates: {canonical: cat ? `/guides?category=${cat.slug}` : '/guides'}}
+}
 
 const PER_PAGE = 12
 const orders: Record<string, string> = {
@@ -71,7 +85,10 @@ export default async function Guides({searchParams}: {searchParams: Promise<SP>}
         {selected?.description && <p className="-mt-3 mb-6 max-w-[620px] text-body">{selected.description}</p>}
         <GuideFilters q={term} category={category} sort={sort} />
         {categories.length > 1 && (
-          <nav aria-label="Categories" className="-mx-5 mt-5 flex gap-2.5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+          <CategorySelect value={href({...state, category})} options={[{label: 'All categories', href: href({...state, category: ''})}, ...categories.map((c) => ({label: `${c.title} (${c.count})`, href: href({...state, category: c.slug})}))]} />
+        )}
+        {categories.length > 1 && (
+          <nav aria-label="Categories" className="mt-5 hidden flex-wrap gap-2.5 sm:flex">
             <Link href={href({...state, category: ''})} className={`${pill(!category)} shrink-0 whitespace-nowrap`} aria-current={!category ? 'true' : undefined}>All</Link>
             {categories.map((c) => (
               <Link key={c.slug} href={href({...state, category: c.slug})} className={`${pill(category === c.slug)} shrink-0 whitespace-nowrap`} aria-current={category === c.slug ? 'true' : undefined}>

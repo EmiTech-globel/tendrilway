@@ -4,7 +4,7 @@ import {usePathname} from 'next/navigation'
 import {useEffect, useState} from 'react'
 import {UserButton} from '@clerk/nextjs'
 import Logo from '@/components/Logo'
-import {Eraser, ExternalLink, History, LayoutDashboard, Mail, Menu, Package, ShoppingBag, Star, Tag, Users, Wallet, X} from 'lucide-react'
+import {Eraser, ExternalLink, History, LayoutDashboard, Mail, Menu, Package, Send, ShoppingBag, Star, Tag, Users, Wallet, X} from 'lucide-react'
 
 const items: {href: string; label: string; Icon: typeof LayoutDashboard; exact?: boolean; badge?: 'reviews' | 'messages'}[] = [
   {href: '/admin', label: 'Overview', Icon: LayoutDashboard, exact: true},
@@ -13,6 +13,7 @@ const items: {href: string; label: string; Icon: typeof LayoutDashboard; exact?:
   {href: '/admin/guides', label: 'Guides', Icon: Package},
   {href: '/admin/earnings', label: 'Earnings', Icon: Wallet},
   {href: '/admin/discounts', label: 'Discounts', Icon: Tag},
+  {href: '/admin/newsletter', label: 'Newsletter', Icon: Send},
   {href: '/admin/reviews', label: 'Reviews', Icon: Star, badge: 'reviews'},
   {href: '/admin/messages', label: 'Messages', Icon: Mail, badge: 'messages'},
   {href: '/admin/cleanup', label: 'Clean up', Icon: Eraser},

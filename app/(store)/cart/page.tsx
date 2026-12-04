@@ -15,6 +15,7 @@ const messages: Record<string, string> = {
   payment_unavailable: 'Payment could not start. Try again in a moment.',
   email_required: 'Your account needs an email address before you can pay.',
   forbidden: 'This web address is not allowed to start a payment. The site owner needs to check the site URL setting.',
+  terms_required: 'Please agree to the Terms and Refund policy to continue.',
   server_error: 'The server could not start the payment. The site owner can find the reason in the server logs.',
   ...failureMessages,
 }
@@ -31,6 +32,7 @@ export default function Cart() {
   const [applied, setApplied] = useState<{code: string; discountKobo: number} | null>(null)
   const [codeError, setCodeError] = useState('')
   const [applying, setApplying] = useState(false)
+  const [accepted, setAccepted] = useState(false)
   useEffect(() => setMounted(true), [])
   const lines = mounted ? stored : []
   const subtotal = lines.reduce((n, l) => n + l.price, 0)
@@ -55,8 +57,9 @@ export default function Cart() {
   }
 
   async function pay() {
+    if (!accepted) { setError(messages.terms_required); return }
     setBusy(true); setError(''); setOwned(false)
-    const res = await fetch('/api/checkout', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({items, ...(applied ? {code: applied.code} : {})})})
+    const res = await fetch('/api/checkout', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({items, accepted: true, ...(applied ? {code: applied.code} : {})})})
     if (res.status === 401) return router.push('/sign-in?redirect_url=/cart')
     const data = await res.json().catch(() => ({}))
     if (res.ok && data.url) return void (window.location.href = data.url)
@@ -139,6 +142,10 @@ export default function Cart() {
               </div>
             )}
             <div className="flex justify-between border-t border-white/35 pt-3.5 font-heading text-[26px] font-bold"><span>Total</span><span>{naira(total)}</span></div>
+            <label className="flex items-start gap-2.5 text-sm">
+              <input type="checkbox" checked={accepted} onChange={(e) => { setAccepted(e.target.checked); setError('') }} className="mt-1 size-4 shrink-0 accent-white" />
+              <span>I agree to the <Link href="/terms" target="_blank" className="font-semibold text-white underline">Terms</Link> and <Link href="/refunds" target="_blank" className="font-semibold text-white underline">Refund policy</Link>, and that my guides are delivered instantly as a digital download.</span>
+            </label>
             <button
               type="button"
               disabled={busy}
