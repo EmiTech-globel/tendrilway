@@ -75,3 +75,24 @@ export async function recordSendsCore(sql: Sql, campaignId: string, emails: stri
   await sql`insert into campaign_sends (campaign_id, email, status) select ${campaignId}, e, ${status} from unnest(${emails}::text[]) as e
     on conflict (campaign_id, email) do update set status = excluded.status, sent_at = now()`
 }
+
+// ---- Editing drafts ----
+// An email can be changed or deleted only while nothing has been sent, so every recipient always receives the same message.
+export type CampaignInput = {subject: string; body: string; audience: string}
+
+export async function updateCampaignCore(sql: Sql, id: string, d: CampaignInput): Promise<boolean> {
+  const r = await sql`update campaigns set subject = ${d.subject}, body = ${d.body}, audience = ${d.audience}
+    where id = ${id} and not exists (select 1 from campaign_sends s where s.campaign_id = campaigns.id) returning id`
+  return r.length > 0
+}
+
+export async function deleteCampaignCore(sql: Sql, id: string): Promise<boolean> {
+  const r = await sql`delete from campaigns where id = ${id} and not exists (select 1 from campaign_sends s where s.campaign_id = campaigns.id) returning id`
+  return r.length > 0
+}
+
+// A copy of any email (sent or not) as a new draft, to send an updated version.
+export async function duplicateCampaignCore(sql: Sql, id: string, by: string): Promise<string | null> {
+  const r = await sql`insert into campaigns (subject, body, audience, created_by) select subject, body, audience, ${by} from campaigns where id = ${id} returning id`
+  return r[0] ? String(r[0].id) : null
+}

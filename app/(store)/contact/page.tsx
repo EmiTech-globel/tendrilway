@@ -4,7 +4,11 @@ import {settingsQ, type Settings} from '@/lib/queries'
 import ContactForm from '@/components/ContactForm'
 import {eyebrow, wrap} from '@/lib/ui'
 
-export const metadata = {title: 'Contact'}
+export const metadata = {
+  title: 'Contact',
+  description: 'Questions about a guide, your order or a download? Send us a message and we will reply by email.',
+  alternates: {canonical: '/contact'},
+}
 export const revalidate = 60
 
 export default async function Contact() {

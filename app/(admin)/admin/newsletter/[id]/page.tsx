@@ -1,11 +1,12 @@
 import Link from 'next/link'
+import {Copy, Pencil} from 'lucide-react'
 import {notFound} from 'next/navigation'
 import {db} from '@/lib/db'
 import {q} from '@/lib/sanity'
 import {mailReady} from '@/lib/mail'
 import {remaining} from '@/lib/newsletter'
 import {PageHead, btnCls, card, when} from '@/components/admin/ui'
-import {sendNext, sendTest} from '../actions'
+import {copyCampaign, removeCampaign, sendNext, sendTest} from '../actions'
 
 export const metadata = {title: 'Email'}
 export const dynamic = 'force-dynamic'
@@ -15,6 +16,8 @@ const notices: Record<string, [string, boolean]> = {
   test: ['Test email sent to your own address. Check your inbox (and spam) to see how it looks.', false],
   mail: ['The email could not be sent. Check RESEND_API_KEY and EMAIL_FROM in Vercel, and the logs.', true],
   tested: ['Tick the box to confirm you sent yourself a test first.', true],
+  saved: ['Changes saved.', false],
+  locked: ['This email has already been sent, so it can no longer be changed or deleted. Use Duplicate to make a new version.', true],
 }
 
 export default async function Campaign({params, searchParams}: {params: Promise<{id: string}>; searchParams: Promise<{done?: string; error?: string; n?: string; f?: string}>}) {
@@ -37,6 +40,7 @@ export default async function Campaign({params, searchParams}: {params: Promise<
   const nextCount = Math.min(200, todo.length)
   const label = audience === 'subscribers' ? 'Newsletter subscribers' : `People who bought ${guide?.title ?? audience.slice(7)}`
   const small = `${btnCls} bg-white text-ink ring-1 ring-line`
+  const untouched = sent + failed === 0 // nothing sent yet: still a draft that can be edited or deleted
   return (
     <>
       <PageHead title={String(c.subject)} sub={`${label}. Created ${when(c.created_at)}.`} />
@@ -47,6 +51,22 @@ export default async function Campaign({params, searchParams}: {params: Promise<
         <div className={card}><div className="text-sm text-mute">Audience now</div><div className="font-heading text-2xl font-bold">{all.length}</div><div className="text-xs text-mute">{audience === 'subscribers' ? 'Confirmed subscribers' : 'Customers who paid for the guide'}</div></div>
         <div className={card}><div className="text-sm text-mute">Sent</div><div className="font-heading text-2xl font-bold">{sent}</div><div className="text-xs text-mute">{failed > 0 ? `${failed} failed, will be retried` : 'No failures'}</div></div>
         <div className={card}><div className="text-sm text-mute">Still to send</div><div className="font-heading text-2xl font-bold">{todo.length}</div><div className="text-xs text-mute">Sent in groups of up to 200</div></div>
+      </div>
+
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        {untouched && <Link href={`/admin/newsletter/${id}/edit`} className={`${small} gap-2`}><Pencil size={16} aria-hidden="true" />Edit</Link>}
+        <form action={copyCampaign}><input type="hidden" name="id" value={id} /><button className={`${small} gap-2`}><Copy size={16} aria-hidden="true" />Duplicate</button></form>
+        {untouched && (
+          <details className="ml-auto">
+            <summary className="cursor-pointer text-sm font-semibold text-[#B3261E]">Delete this draft</summary>
+            <form action={removeCampaign} className="mt-2 flex items-center gap-3 rounded-lg bg-card p-3 text-sm">
+              <input type="hidden" name="id" value={id} />
+              <span>This cannot be undone.</span>
+              <button className={`${btnCls} bg-[#B3261E] text-white`}>Yes, delete</button>
+            </form>
+          </details>
+        )}
+        {!untouched && <p className="m-0 text-sm text-mute">This email has been sent, so it is locked. Duplicate it to send a changed version.</p>}
       </div>
 
       <div className={`${card} mb-6`}>

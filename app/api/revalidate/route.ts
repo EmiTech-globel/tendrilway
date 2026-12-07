@@ -2,7 +2,7 @@ import {type NextRequest} from 'next/server'
 import {parseBody} from 'next-sanity/webhook'
 import {revalidateTag} from 'next/cache'
 import {env} from '@/lib/env'
-import {q} from '@/lib/sanity'
+import {getPublicEntries} from '@/lib/public-urls'
 
 const indexNowKey = 'fd5716155f424204b42558a03abe0c29'
 
@@ -18,18 +18,7 @@ export async function POST(req: NextRequest) {
   let indexNowSubmitted = false
 
   try {
-    const docs = await q<{_type: 'product' | 'page'; slug: string}[]>(
-      '*[(_type == "product" && active == true) || _type == "page"]{_type, "slug": slug.current}',
-    )
-    const urls = [
-      base,
-      `${base}/guides`,
-      `${base}/bundles`,
-      `${base}/contact`,
-      ...docs.filter((doc) => doc.slug).map((doc) =>
-        doc._type === 'product' ? `${base}/guides/${doc.slug}` : `${base}/${doc.slug}`,
-      ),
-    ]
+    const urls = (await getPublicEntries()).map((e) => `${base}${e.path}`)
     const response = await fetch('https://api.indexnow.org/indexnow', {
       method: 'POST',
       headers: {'Content-Type': 'application/json; charset=utf-8'},

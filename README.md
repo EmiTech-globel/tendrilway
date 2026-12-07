@@ -41,3 +41,25 @@ Open `/studio` on your site and sign in with Sanity. Everything below is editabl
 - Have the Terms, Refund and Privacy text reviewed for your situation.
 - Receipt and contact emails go through Resend. Run `db/006_receipts.sql`, then set `RESEND_API_KEY`, `EMAIL_FROM` (a sender on your verified domain) and `SUPPORT_EMAIL` on Vercel. They are optional: without them the store works and just skips email.
 - Not included yet: discount codes and a polished Three.js scene.
+
+
+## Database migrations
+
+Run these in the Neon SQL editor, in order, on an existing database. Each one is safe to run twice. `db/schema.sql` holds all of them for a brand new database.
+
+- `002_reviews.sql` to `005_contact.sql`: reviews, admin log, order numbers, contact messages
+- `006_receipts.sql`: receipt emails
+- `007_discounts.sql`: discount codes
+- `008_admin_extras.sql`: per-guide earnings and order notes
+- `009_terms.sql`: records when a customer agreed to the Terms at checkout
+- `010_newsletter.sql`: newsletter subscribers and campaigns
+
+## Environment variables (Vercel)
+
+Beyond the Clerk, Sanity, Neon, R2 and Paystack keys, these control email, analytics and redirects:
+
+- `NEXT_PUBLIC_SITE_URL`: the real address with no trailing slash, for example `https://tendrilway.com`
+- `RESEND_API_KEY`, `EMAIL_FROM`, `SUPPORT_EMAIL`: sending email (receipts, newsletter, contact notifications)
+- `MAIL_ADDRESS` (optional): business address shown in newsletter email footers
+- `NEXT_PUBLIC_GA_ID` (optional): Google Analytics ID such as `G-XXXXXXXXXX`. Analytics only loads after a visitor accepts it in the cookie notice
+- `LEGACY_HOSTS` (optional): hosts that redirect to the real domain. Defaults to `pdfdocify.vercel.app`. Other `*.vercel.app` addresses (previews) are kept out of search with noindex

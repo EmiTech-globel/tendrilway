@@ -6,7 +6,11 @@ import Reveal from '@/components/Reveal'
 import Cover from '@/components/Cover'
 import {btnWhite, eyebrow, wrap} from '@/lib/ui'
 
-export const metadata = {title: 'Bundles'}
+export const metadata = {
+  title: 'Bundles',
+  description: 'Save when you buy practical PDF guides together. Each bundle groups guides by goal so you get the full path for one price.',
+  alternates: {canonical: '/bundles'},
+}
 
 export const revalidate = 60
 

@@ -15,13 +15,13 @@ const pad: Record<CoverSize, string> = {card: 'p-5', lg: 'p-5', mini: 'p-3.5', t
 const titleSize: Record<CoverSize, string> = {card: 'text-[22px]', lg: 'text-[22px]', mini: 'text-[13px]', thumb: 'text-[10px]', lib: 'text-[12px]', chip: 'text-[9px]'}
 const sizes: Record<CoverSize, string> = {card: '(max-width: 600px) 100vw, 320px', lg: '340px', mini: '90px', thumb: '72px', lib: '84px', chip: '64px'}
 
-export default function Cover({title, color, image, size = 'card', label = 'PDF guide', className = ''}: {
-  title: string; color?: string; image?: string; size?: CoverSize; label?: string; className?: string
+export default function Cover({title, color, image, size = 'card', label = 'PDF guide', className = '', priority = false}: {
+  title: string; color?: string; image?: string; size?: CoverSize; label?: string; className?: string; priority?: boolean
 }) {
   if (image) {
     return (
       <div className={`relative overflow-hidden rounded-md ${imageBox[size]} ${className}`}>
-        <Image src={image} alt={title} fill sizes={sizes[size]} className="object-cover" />
+        <Image src={image} alt={title} fill sizes={sizes[size]} priority={priority} className="object-cover" />
       </div>
     )
   }

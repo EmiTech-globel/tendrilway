@@ -12,7 +12,7 @@ import {renderCampaign} from '@/lib/emails'
 import {siteUrl} from '@/lib/site'
 import {settingsQ, type Settings} from '@/lib/queries'
 import {audienceRe} from '@/lib/newsletter-core'
-import {recordSends, remaining} from '@/lib/newsletter'
+import {deleteCampaign, duplicateCampaign, recordSends, remaining, updateCampaign} from '@/lib/newsletter'
 
 const uuid = /^[0-9a-f-]{36}$/
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim()
@@ -42,17 +42,58 @@ async function context(audience: string) {
   return {name: s?.name ?? 'TendrilWay', guideTitle: guide?.title ?? audience.slice(7)}
 }
 
-export async function createCampaign(formData: FormData) {
-  const admin = await adminId()
+// Reads and checks the email form. On a problem it sends the admin back to `back` with an error.
+function readCampaign(formData: FormData, back: string) {
   const subject = str(formData, 'subject').replace(/\s+/g, ' ').slice(0, 150)
   const body = str(formData, 'body').slice(0, 20000)
   const audience = str(formData, 'audience')
-  if (!subject || !body) redirect('/admin/newsletter/new?error=empty')
-  if (!audienceRe.test(audience)) redirect('/admin/newsletter/new?error=audience')
+  if (!subject || !body) redirect(`${back}${back.includes('?') ? '&' : '?'}error=empty`)
+  if (!audienceRe.test(audience)) redirect(`${back}${back.includes('?') ? '&' : '?'}error=audience`)
+  return {subject, body, audience}
+}
+
+export async function createCampaign(formData: FormData) {
+  const admin = await adminId()
+  const {subject, body, audience} = readCampaign(formData, '/admin/newsletter/new')
   const [row] = await db()`insert into campaigns (subject, body, audience, created_by) values (${subject}, ${body}, ${audience}, ${admin}) returning id`
   await logAdmin(admin, 'create_campaign', subject.slice(0, 80), {audience})
   revalidatePath('/admin/newsletter')
   redirect(`/admin/newsletter/${row.id}`)
+}
+
+export async function saveCampaign(formData: FormData) {
+  const admin = await adminId()
+  const id = str(formData, 'id')
+  if (!uuid.test(id)) throw new Error('bad id')
+  const d = readCampaign(formData, `/admin/newsletter/${id}/edit`)
+  const ok = await updateCampaign(id, d)
+  if (!ok) redirect(`/admin/newsletter/${id}?error=locked`)
+  await logAdmin(admin, 'edit_campaign', d.subject.slice(0, 80), {audience: d.audience})
+  revalidatePath('/admin/newsletter')
+  revalidatePath(`/admin/newsletter/${id}`)
+  redirect(`/admin/newsletter/${id}?done=saved`)
+}
+
+export async function removeCampaign(formData: FormData) {
+  const admin = await adminId()
+  const id = str(formData, 'id')
+  if (!uuid.test(id)) throw new Error('bad id')
+  const ok = await deleteCampaign(id)
+  if (!ok) redirect(`/admin/newsletter/${id}?error=locked`)
+  await logAdmin(admin, 'delete_campaign', id)
+  revalidatePath('/admin/newsletter')
+  redirect('/admin/newsletter?done=deleted')
+}
+
+export async function copyCampaign(formData: FormData) {
+  const admin = await adminId()
+  const id = str(formData, 'id')
+  if (!uuid.test(id)) throw new Error('bad id')
+  const newId = await duplicateCampaign(id, admin)
+  if (!newId) throw new Error('not found')
+  await logAdmin(admin, 'duplicate_campaign', id, {copy: newId})
+  revalidatePath('/admin/newsletter')
+  redirect(`/admin/newsletter/${newId}/edit?done=copied`)
 }
 
 export async function sendTest(formData: FormData) {

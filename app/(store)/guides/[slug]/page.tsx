@@ -3,7 +3,7 @@ import Link from 'next/link'
 import {notFound} from 'next/navigation'
 import {PortableText} from 'next-sanity'
 import {q} from '@/lib/sanity'
-import {productQ, productsQ, naira, type ProdFull, type Prod} from '@/lib/queries'
+import {productQ, productsQ, settingsQ, naira, type ProdFull, type Prod, type Settings} from '@/lib/queries'
 import {ratingSummary, ratingsBySlug} from '@/lib/reviews'
 import Cover from '@/components/Cover'
 import AddToCart from '@/components/AddToCart'
@@ -30,11 +30,12 @@ export async function generateMetadata({params}: {params: Promise<{slug: string}
 
 export default async function Guide({params}: {params: Promise<{slug: string}>}) {
   const {slug} = await params
-  const [p, all, rating, ratings] = await Promise.all([
+  const [p, all, rating, ratings, settings] = await Promise.all([
     q<ProdFull | null>(productQ, {slug}),
     q<Prod[]>(productsQ),
     ratingSummary(slug).catch(() => ({avg: 0, count: 0})),
     ratingsBySlug().catch(() => ({} as Record<string, {avg: number; count: number}>)),
+    q<Settings>(settingsQ).catch(() => null),
   ])
   if (!p) notFound()
   const related = all.filter((x) => x.slug !== slug)
@@ -43,14 +44,26 @@ export default async function Guide({params}: {params: Promise<{slug: string}>})
   const facts = [`PDF${p.pages ? `, ${p.pages} pages` : ''}${p.fileSizeMb ? `, ${p.fileSizeMb} MB` : ''}`, 'Instant download', 'Works on any device', 'Free updates']
   // Product and rating markup for search engines. Ratings only appear when real, approved reviews exist.
   const jsonLd = {
-    '@context': 'https://schema.org', '@type': 'Product', name: p.title, description: p.summary, image: p.coverUrl, sku: p.slug,
+    '@context': 'https://schema.org', '@type': 'Product', '@id': `${siteUrl()}/guides/${p.slug}#product`, name: p.title, description: p.summary, image: p.coverUrl, sku: p.slug, url: `${siteUrl()}/guides/${p.slug}`,
+    ...(p.category ? {category: p.category} : {}),
+    ...(settings?.name ? {brand: {'@type': 'Brand', name: settings.name}} : {}),
     ...(p.author ? {author: {'@type': 'Person', name: p.author}} : {}),
-    offers: {'@type': 'Offer', price: p.price.toFixed(2), priceCurrency: 'NGN', availability: 'https://schema.org/InStock', url: `${siteUrl()}/guides/${p.slug}`},
+    offers: {'@type': 'Offer', price: p.price.toFixed(2), priceCurrency: 'NGN', availability: 'https://schema.org/InStock', itemCondition: 'https://schema.org/NewCondition', url: `${siteUrl()}/guides/${p.slug}`, seller: {'@id': `${siteUrl()}/#organization`}},
     ...(rating.count > 0 ? {aggregateRating: {'@type': 'AggregateRating', ratingValue: rating.avg.toFixed(1), reviewCount: rating.count}} : {}),
   }
+  // Breadcrumb trail for search results. It mirrors the visible breadcrumb on the page.
+  const site = siteUrl()
+  const crumbs = [
+    {name: 'Home', url: site},
+    {name: 'Shop', url: `${site}/guides`},
+    ...(p.category && p.categorySlug ? [{name: p.category, url: `${site}/guides?category=${encodeURIComponent(p.categorySlug)}`}] : []),
+    {name: p.title, url: `${site}/guides/${p.slug}`},
+  ]
+  const breadcrumbLd = {'@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, i) => ({'@type': 'ListItem', position: i + 1, name: c.name, item: c.url}))}
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(jsonLd).replace(/</g, '\\u003c')}} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(breadcrumbLd).replace(/</g, '\\u003c')}} />
       <nav aria-label="Breadcrumb" className={`${wrap} pb-2 pt-7 text-sm text-mute`}>
         <Link href="/guides" className="text-mute underline">Shop</Link>
         {p.category && <> / <Link href={p.categorySlug ? `/guides?category=${p.categorySlug}` : '/guides'} className="text-mute underline">{p.category}</Link></>} / {p.title}
@@ -59,7 +72,7 @@ export default async function Guide({params}: {params: Promise<{slug: string}>})
       <section className={`${wrap} flex flex-wrap gap-x-14 gap-y-10 pb-14 pt-6`}>
         <HeroIntro className="flex min-w-0 flex-[1_1_380px] flex-col items-center gap-4">
           <div data-intro className="flex w-full min-w-0 justify-center">
-            <Cover size="lg" title={p.title} color={p.coverColor} image={p.coverUrl} className="shadow-[0_40px_80px_rgba(107,99,201,0.26)]" />
+            <Cover size="lg" title={p.title} color={p.coverColor} image={p.coverUrl} priority className="shadow-[0_40px_80px_rgba(107,99,201,0.26)]" />
           </div>
         </HeroIntro>
         <HeroIntro className="flex min-w-0 flex-[1_1_440px] flex-col gap-5">

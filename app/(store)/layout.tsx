@@ -1,4 +1,4 @@
-import type {Metadata} from 'next'
+import type {Metadata, Viewport} from 'next'
 import Link from 'next/link'
 import {ClerkProvider} from '@clerk/nextjs'
 import Header from '@/components/Header'
@@ -13,6 +13,8 @@ import {siteUrl} from '@/lib/site'
 import CookieConsent, {CookieSettingsButton} from '@/components/CookieConsent'
 import {analyticsId} from '@/lib/analytics'
 import NewsletterForm from '@/components/NewsletterForm'
+
+export const viewport: Viewport = {themeColor: '#6B63C9'}
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await q<Settings>(settingsQ)

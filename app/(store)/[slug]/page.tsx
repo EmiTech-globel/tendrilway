@@ -4,11 +4,17 @@ import {PortableText} from 'next-sanity'
 import {q} from '@/lib/sanity'
 import {pageQ, settingsQ, type Page, type Settings} from '@/lib/queries'
 import {introComponents, legalComponents} from '@/components/prose'
+import LegalLayout from '@/components/LegalLayout'
 import {btnOutlineWhite, btnWhite, eyebrow, wrap} from '@/lib/ui'
 
 // Serves About, Terms, Refunds, Privacy and any new page you add in Sanity.
 export async function generateMetadata({params}: {params: Promise<{slug: string}>}) {
-  return {title: (await q<Page>(pageQ, {slug: (await params).slug}))?.title}
+  const {slug} = await params
+  const page = await q<Page>(pageQ, {slug})
+  if (!page) return {}
+  // Description comes from the first words of the page itself, so every page has its own snippet in search results.
+  const description = (page.excerpt ?? '').replace(/\s+/g, ' ').trim().slice(0, 155)
+  return {title: page.title, ...(description ? {description} : {}), alternates: {canonical: `/${slug}`}}
 }
 
 const expect = [
@@ -16,8 +22,6 @@ const expect = [
   ['Updated regularly', 'When tools, prices or methods change, we update the guide and you get the new version free.'],
   ['Real support', 'Stuck on something? Reply to your receipt email and a real person answers.'],
 ]
-const legalNav = [['Terms of service', 'terms'], ['Refund policy', 'refunds'], ['Privacy policy', 'privacy'], ['Contact support', 'contact']]
-
 export const revalidate = 60
 
 export default async function ContentPage({params}: {params: Promise<{slug: string}>}) {
@@ -69,22 +73,8 @@ export default async function ContentPage({params}: {params: Promise<{slug: stri
   }
 
   return (
-    <>
-      <section className={`${wrap} pb-6 pt-10 sm:pt-14`}>
-        <div className={`${eyebrow} mb-3`}>Legal</div>
-        <h1 className="mb-2 font-heading text-[clamp(32px,5vw,46px)] font-bold tracking-[-0.025em]">{page.title}</h1>
-        <div className="text-[15px] text-mute">Last updated: {updated}</div>
-      </section>
-      <section className={`${wrap} flex flex-wrap items-start gap-10 pb-14 pt-4`}>
-        <nav aria-label="Legal" className="flex flex-[1_1_220px] flex-col gap-1">
-          {legalNav.map(([label, href]) => (
-            <Link key={href} href={`/${href}`} aria-current={slug === href ? 'page' : undefined} className={`rounded-lg px-4 py-3 no-underline ${slug === href ? 'bg-card font-semibold' : 'font-medium'}`}>{label}</Link>
-          ))}
-        </nav>
-        <div className="flex-[3_1_520px] rounded-[14px] bg-card px-5 py-3 sm:px-9">
-          {page.body && <PortableText value={page.body} components={legalComponents} />}
-        </div>
-      </section>
-    </>
+    <LegalLayout slug={slug} title={page.title} updated={updated}>
+      {page.body && <PortableText value={page.body} components={legalComponents} />}
+    </LegalLayout>
   )
 }

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 
 const statuses = ['confirmed', 'pending', 'unsubscribed']
 
-export default async function Newsletter({searchParams}: {searchParams: Promise<{q?: string; status?: string}>}) {
+export default async function Newsletter({searchParams}: {searchParams: Promise<{q?: string; status?: string; done?: string}>}) {
   const sp = await searchParams
   const q = (sp.q ?? '').replace(/[\\%_]/g, '').trim().slice(0, 80)
   const status = statuses.includes(sp.status ?? '') ? (sp.status as string) : ''
@@ -32,6 +32,7 @@ export default async function Newsletter({searchParams}: {searchParams: Promise<
         <Link href="/admin/newsletter/new" className={`${btnCls} bg-accent text-white`}><Plus size={16} className="mr-2" aria-hidden="true" />New email</Link>
       </PageHead>
 
+      {sp.done === 'deleted' && <div role="status" className="mb-5 rounded-lg bg-accent/10 px-4 py-3 text-sm text-accent">Draft deleted.</div>}
       <div className="mb-8 grid gap-4 sm:grid-cols-3">
         {stat('Subscribed', Number(stats?.confirmed ?? 0), 'Confirmed their email. These get your newsletter.')}
         {stat('Waiting to confirm', Number(stats?.pending ?? 0), 'Signed up but have not pressed the confirm button.')}
@@ -41,13 +42,13 @@ export default async function Newsletter({searchParams}: {searchParams: Promise<
       <h2 className="mb-3 font-heading text-lg font-bold">Emails</h2>
       {campaigns.length === 0 ? <p className="mb-8 text-mute">No emails yet. Press New email to write one.</p> : (
         <div className="mb-8"><Table>
-          <thead><tr className="border-b border-line"><th className={th}>Subject</th><th className={th}>To</th><th className={th}>Sent</th><th className={th}>Created</th></tr></thead>
+          <thead><tr className="border-b border-line"><th className={th}>Subject</th><th className={th}>To</th><th className={th}>Status</th><th className={th}>Created</th></tr></thead>
           <tbody>
             {campaigns.map((c) => (
               <tr key={c.id} className="border-b border-line last:border-0">
                 <td className={`${td} max-w-[320px]`}><Link href={`/admin/newsletter/${c.id}`} className="font-semibold">{c.subject}</Link></td>
                 <td className={td}>{audienceLabel(String(c.audience))}</td>
-                <td className={td}>{c.sent}{Number(c.failed) > 0 ? <span className="text-[#B3261E]"> ({c.failed} failed)</span> : null}</td>
+                <td className={td}>{Number(c.sent) + Number(c.failed) === 0 ? 'Draft' : `Sent to ${c.sent}`}{Number(c.failed) > 0 ? <span className="text-[#B3261E]"> ({c.failed} failed)</span> : null}</td>
                 <td className={`${td} whitespace-nowrap`}>{when(c.created_at)}</td>
               </tr>
             ))}
