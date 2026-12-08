@@ -9,6 +9,8 @@ import ClearCart from '@/components/ClearCart'
 import LibraryList from '@/components/LibraryList'
 import HelpBand from '@/components/HelpBand'
 import {btnPrimary, wrap} from '@/lib/ui'
+import {purchaseSummary} from '@/lib/purchase'
+import PurchaseEvent from '@/components/PurchaseEvent'
 
 export const metadata = {title: 'Payment status'}
 
@@ -27,6 +29,7 @@ export default async function Success({searchParams}: {searchParams: Promise<{re
   const {userId} = await auth()
   const guides = ok && userId ? await libraryFor(userId) : []
   const orderNo = ok && reference ? await orderNoByReference(reference).catch(() => '') : ''
+  const summary = ok && reference && userId ? await purchaseSummary(reference, userId).catch(() => null) : null
   const c = !ok ? copy[result.reason === 'processing' || result.reason === 'abandoned' || result.reason === 'failed' ? result.reason : 'other'] : null
 
   return (
@@ -34,6 +37,7 @@ export default async function Success({searchParams}: {searchParams: Promise<{re
       {ok ? (
         <>
           <ClearCart />
+          {summary && <PurchaseEvent {...summary} />}
           <div className="mb-10 flex flex-wrap items-center gap-5 rounded-[14px] bg-card p-6 sm:p-8">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-accent text-accent"><Check size={22} aria-hidden="true" /></span>
             <div>

@@ -12,7 +12,7 @@ const INK = '#0E1726'
 const MUTE = '#5B677A'
 const topicLabel: Record<string, string> = {order: 'Order', download: 'Download', refund: 'Refund', other: 'Other'}
 
-function shell(name: string, preheader: string, inner: string, footerExtra = '') {
+export function shell(name: string, preheader: string, inner: string, footerExtra = '') {
   const site = siteUrl()
   return `<!doctype html><html lang="en"><body style="margin:0;padding:0;background:#F4F5FF">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</span>

@@ -8,7 +8,7 @@ import {allow} from '@/lib/limit'
 import {env} from '@/lib/env'
 import {sameOrigin} from '@/lib/origin'
 import {cartItems, priceCart} from '@/lib/cart-pricing'
-import {validateDiscount} from '@/lib/discounts'
+import {overLimit, validateDiscount} from '@/lib/discounts'
 import {lineEligible} from '@/lib/discount-rules'
 import {allocateItems} from '@/lib/allocation'
 import {fulfil} from '@/lib/fulfil'
@@ -38,11 +38,13 @@ async function handle(req: Request) {
   // The discount is worked out here from the database. Whatever the browser shows is only a preview.
   let discount: {id: string; code: string; kobo: number} | null = null
   let eligibleSlugs: string[] | null = null
+  let maxUses: number | null = null
   if (parsed.data.code?.trim()) {
     const v = await validateDiscount(parsed.data.code, lines, userId)
     if (!v.ok) return err(`discount_${v.reason}`, 400)
     discount = {id: v.discount.id, code: v.discount.code, kobo: v.discountKobo}
     eligibleSlugs = v.discount.product_slugs
+    maxUses = v.discount.max_uses
   }
   const amountKobo = subtotalKobo - (discount?.kobo ?? 0)
   if (amountKobo < 0) return err('bad_total', 400)
@@ -52,6 +54,11 @@ async function handle(req: Request) {
   const reference = `trx_${crypto.randomUUID().replace(/-/g, '')}`
   const [order] = await sql`insert into orders (reference, clerk_user_id, email, amount_kobo, subtotal_kobo, discount_id, discount_code, discount_kobo, status, paid_at, terms_accepted_at)
     values (${reference}, ${userId}, ${email}, ${amountKobo}, ${subtotalKobo}, ${discount?.id ?? null}, ${discount?.code ?? null}, ${discount?.kobo ?? 0}, ${free ? 'paid' : 'pending'}, ${free ? new Date().toISOString() : null}, now()) returning id`
+  // Two customers can pass the check above at the same moment. Count again now that this order exists, and back out if the code is full.
+  if (discount && maxUses != null && (await overLimit(String(order.id), discount.id, userId, maxUses))) {
+    await sql`update orders set status = 'failed' where id = ${order.id}`
+    return err('discount_used_up', 400)
+  }
   // What each guide earned from this order (after any discount), so the admin can see earnings per guide.
   const shares = allocateItems(parts, discount?.kobo ?? 0, (p) => lineEligible({product_slugs: eligibleSlugs}, {type: p.lineType, slug: p.lineSlug}))
   await Promise.all([...grant].map(([slug, title]) => sql`insert into order_items (order_id, product_slug, title, gross_kobo, net_kobo)

@@ -23,8 +23,13 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(siteUrl()),
     title: {default: name, template: `%s | ${name}`},
     description: s?.heroSubtitle ?? s?.tagline,
-    openGraph: {siteName: name, type: 'website'},
-    twitter: {card: 'summary_large_image'},
+    openGraph: {siteName: name, type: 'website', images: [{url: '/opengraph-image.png', width: 1200, height: 630, alt: name}]},
+    twitter: {card: 'summary_large_image', images: ['/twitter-image.png']},
+    // Optional: paste the verification codes from Google Search Console and Bing Webmaster Tools into these environment variables.
+    ...(process.env.GOOGLE_SITE_VERIFICATION || process.env.BING_SITE_VERIFICATION ? {verification: {
+      ...(process.env.GOOGLE_SITE_VERIFICATION ? {google: process.env.GOOGLE_SITE_VERIFICATION} : {}),
+      ...(process.env.BING_SITE_VERIFICATION ? {other: {'msvalidate.01': process.env.BING_SITE_VERIFICATION}} : {}),
+    }} : {}),
   }
 }
 

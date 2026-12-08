@@ -3,6 +3,7 @@ import {db} from './db'
 import {verify} from './paystack'
 import {defer} from './mail'
 import {sendReceipt} from './emails'
+import {amountMatches} from './payment-rules'
 
 export type FulfilResult =
   | {ok: true}
@@ -24,13 +25,7 @@ export async function fulfil(reference: string): Promise<FulfilResult> {
     }
     // Paystack may add its fee to what the customer pays (data.amount = price + fee, data.requested_amount = price) and may round
     // fractions of a naira, so allow one naira (100 kobo) of difference. Underpayment beyond that is still rejected.
-    const expected = Number(order.amount_kobo)
-    const charged = Number(tx.amount)
-    const slack = 100
-    const priceOk = tx.requested_amount != null
-      ? Math.abs(Number(tx.requested_amount) - expected) <= slack
-      : charged <= expected + Math.max(30000, Math.round(expected * 0.05)) // no requested_amount: the extra can only be a fee
-    if (!priceOk || charged < expected - slack || tx.currency !== order.currency) {
+    if (!amountMatches({amount_kobo: order.amount_kobo, currency: order.currency}, tx)) {
       console.error('[fulfil] amount or currency mismatch', {reference, paystack: {amount: tx.amount, requested: tx.requested_amount, currency: tx.currency}, order: {amount: order.amount_kobo, currency: order.currency}})
       return {ok: false, reason: 'mismatch'}
     }

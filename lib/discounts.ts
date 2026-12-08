@@ -37,3 +37,14 @@ export async function validateDiscount(rawCode: string, lines: PricedLine[], use
   }
   return {ok: true, discount: d, discountKobo}
 }
+
+// Two customers can pass validateDiscount at the same moment. Called right after the order row exists: counts the orders that came
+// before this one (by creation time) and says whether the code was already full, so the later order can back out. Other customers' unpaid
+// checkouts count for 30 minutes, the customer's own never do (same rule as validateDiscount).
+export async function overLimit(orderId: string, discountId: string, userId: string, maxUses: number): Promise<boolean> {
+  const [r] = await db()`select count(*)::int as n from orders o, orders me
+    where me.id = ${orderId} and o.discount_id = ${discountId} and o.id <> me.id
+      and (o.created_at, o.id) < (me.created_at, me.id)
+      and (o.status in ('paid', 'refunded') or (o.status = 'pending' and o.created_at > now() - interval '30 minutes' and o.clerk_user_id <> ${userId}))`
+  return Number(r?.n ?? 0) >= maxUses
+}

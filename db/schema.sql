@@ -158,3 +158,6 @@ create table if not exists campaign_sends (
   sent_at timestamptz not null default now(),
   primary key (campaign_id, email)
 );
+
+-- Review requests (see db/011_review_requests.sql).
+alter table orders add column if not exists review_request_sent_at timestamptz;
