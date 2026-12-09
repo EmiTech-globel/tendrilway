@@ -43,7 +43,8 @@ export async function POST(req: Request) {
     if (m === 'ai_not_configured') return err('ai_not_configured', 503)
     if (m === 'no_candidates' || m === 'no_demand') return err(m, 422)
     if (m === 'ai_rate_limited') return err(m, 429)
-    console.error('ideas.generate', m)
+    if (m === 'ai_busy' || m === 'ai_bad_reply') return err(m, 503)
+    console.error('ideas.generate', m, e instanceof Error ? e.stack?.split('\n').slice(0, 4).join(' | ') : '')
     return err('failed', 502)
   }
 }

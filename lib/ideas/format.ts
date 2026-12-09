@@ -9,6 +9,8 @@ export const failureMessages: Record<string, string> = {
   data_not_configured: 'Keyword data is not set up yet. Add DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD in Vercel.',
   ai_not_configured: 'The writing step is not set up yet. Add GEMINI_API_KEY in Vercel.',
   ai_rate_limited: 'Gemini’s usage limit was reached. Wait a minute and try again, or generate fewer ideas.',
+  ai_busy: 'Gemini is busy right now. Your keyword data was saved, so try again in a minute and it should cost nothing extra.',
+  ai_bad_reply: 'Gemini replied in a form the app could not read. Try again.',
   no_candidates: 'Not enough related searches found for that topic. Try a broader or differently worded topic.',
   no_demand: 'No phrases with measurable search demand were found. Try a broader topic or another market.',
   failed: 'Something went wrong. Try again.',

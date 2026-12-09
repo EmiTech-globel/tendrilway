@@ -12,6 +12,8 @@ type Opts = {userId: string; niche: string; topic?: string; market: MarketCode; 
 const OVERLAP_AT = 0.6
 
 export async function runPipeline(o: Opts): Promise<RunResult> {
+  const t0 = Date.now()
+  const step = (name: string) => console.log('[ideas]', name, `${Date.now() - t0}ms`)
   // Check the writing step is available before paying for any data.
   if (!process.env.GEMINI_API_KEY) throw new Error('ai_not_configured')
 
@@ -20,6 +22,7 @@ export async function runPipeline(o: Opts): Promise<RunResult> {
   // 1. Free: discover real phrasing people type.
   const seeds = o.topic ? [o.topic, o.niche] : NICHES[o.niche] ?? [o.niche]
   const candidates = await expandSeeds(seeds, o.market)
+  step(`autocomplete: ${candidates.length} phrases`)
   if (candidates.length < 10) throw new Error('no_candidates')
 
   // 2. Cache first. Only phrases we have not bought in the last 30 days go to the paid API.
@@ -38,12 +41,14 @@ export async function runPipeline(o: Opts): Promise<RunResult> {
     })
   }
   const missing = candidates.filter((k) => !known.has(k))
+  step(`cache: ${known.size} known, ${missing.length} to buy`)
 
   // 3. Paid, batched: one volume request plus one difficulty request for everything missing.
   let cost = 0
   if (missing.length) {
     const fetched = await fetchMetrics(missing, MARKETS[o.market].location, o.includeKd)
     cost = fetched.cost
+    step(`dataforseo: cost $${cost}`)
     const rows: Kw[] = missing.map((k) => fetched.metrics.get(k) ?? {keyword: k, volume: 0, cpc: null, competition: null, kd: null, trend: []})
     rows.forEach((r) => known.set(r.keyword, r))
     for (let i = 0; i < rows.length; i += 500) {
@@ -69,6 +74,7 @@ export async function runPipeline(o: Opts): Promise<RunResult> {
     }
   }
 
+  step('cache saved')
   // 4. Cluster, score, keep the best.
   const all = candidates.map((k) => known.get(k)).filter((k): k is Kw => !!k && k.volume >= MIN_VOLUME)
   const ranked = clusterKeywords(all)
@@ -86,6 +92,7 @@ export async function runPipeline(o: Opts): Promise<RunResult> {
     throw e
   }
 
+  step('briefs written')
   // 6. Overlap guard against our own catalog, past ideas, and this batch.
   const [own, past] = await Promise.all([
     q<{title: string}[]>(`*[_type=="product"]{title}`).catch(() => [] as {title: string}[]),
@@ -115,6 +122,7 @@ export async function runPipeline(o: Opts): Promise<RunResult> {
     }),
   )
   ideas.sort((a, b) => b.score - a.score)
+  step(`saved ${ideas.length} ideas`)
   return {
     ideas, costUsd: Math.round(cost * 10000) / 10000, candidates: candidates.length, fromCache: candidates.length - missing.length,
     meta: {niche: o.niche, topic: o.topic ?? null, market: o.market, createdAt: new Date().toISOString()},
