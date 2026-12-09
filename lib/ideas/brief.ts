@@ -3,7 +3,7 @@ import {z} from 'zod'
 import type {Brief} from './types'
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
-const CHUNK = 5
+const CHUNK = 3 // ideas written per Gemini request. Smaller requests answer faster and fail less.
 
 const BriefZ = z.object({
   clusterId: z.number().int(),
@@ -96,13 +96,15 @@ type Cluster = {id: number; keywords: string[]}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const log = (...a: unknown[]) => console.log('[ideas]', ...a)
 
+// Models to try in order. If the main one is overloaded, the next one takes over.
 function models(): string[] {
   const list = [MODEL, ...(process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.5-flash-lite').split(',').map((m) => m.trim())]
   return [...new Set(list.filter(Boolean))]
 }
 
-async function callModel(model: string, key: string, prompt: string, signal: AbortSignal): Promise<unknown> {
+async function callModel(model: string, key: string, prompt: string, overall: AbortSignal): Promise<unknown> {
   const started = Date.now()
+  const signal = AbortSignal.any([overall, AbortSignal.timeout(70_000)]) // one request may take at most 70s
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: {'content-type': 'application/json', 'x-goog-api-key': key},
@@ -113,7 +115,7 @@ async function callModel(model: string, key: string, prompt: string, signal: Abo
       generationConfig: {
         responseMimeType: 'application/json',
         responseJsonSchema: SCHEMA,
-        maxOutputTokens: 16000,
+        maxOutputTokens: 8000,
         thinkingConfig: {thinkingLevel: 'low'},
       },
     }),
@@ -135,11 +137,11 @@ async function callModel(model: string, key: string, prompt: string, signal: Abo
   }
 }
 
-// Retries busy servers (503, 500, 429) with growing waits, then moves to the next model.
+// A busy or slow model gets one quick retry, then the next model takes over.
 async function ask(key: string, prompt: string, signal: AbortSignal): Promise<unknown> {
   let last: unknown = new Error('ai_bad_reply')
   for (const model of models()) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
         return await callModel(model, key, prompt, signal)
       } catch (e) {
@@ -147,7 +149,8 @@ async function ask(key: string, prompt: string, signal: AbortSignal): Promise<un
         if (signal.aborted) throw e
         const status = (e as {status?: number}).status
         if (status === 400 || status === 401 || status === 403 || status === 404) break // retrying will not help; try the next model
-        await sleep([4000, 10000, 20000][attempt])
+        log('retrying', model, status ?? (e as Error).name)
+        if (attempt === 0) await sleep(3000)
       }
     }
   }

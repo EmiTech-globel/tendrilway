@@ -9,7 +9,7 @@ import {MARKET_CODES} from '@/lib/ideas/config'
 import {runPipeline} from '@/lib/ideas/pipeline'
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 300
+export const maxDuration = 300 // Hobby allows up to 300s with Fluid compute
 
 const body = z.object({
   niche: z.string().trim().min(2).max(60),
