@@ -9,7 +9,7 @@ import {MARKET_CODES} from '@/lib/ideas/config'
 import {runPipeline} from '@/lib/ideas/pipeline'
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60 // raise on a plan that allows longer functions if big runs time out
+export const maxDuration = 300
 
 const body = z.object({
   niche: z.string().trim().min(2).max(60),

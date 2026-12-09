@@ -113,7 +113,7 @@ export async function writeBriefs(clusters: Cluster[], niche: string, topic?: st
   const chunks: Cluster[][] = []
   for (let i = 0; i < clusters.length; i += CHUNK) chunks.push(clusters.slice(i, i + CHUNK))
   // Stop before the route's 60s limit. Keep the chunks that worked; fail only if none did.
-  const signal = AbortSignal.timeout(45_000)
+  const signal = AbortSignal.timeout(150_000)
   const settled = await Promise.allSettled(chunks.map((c) => one(key, niche, topic, c, signal)))
   const results = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
   const failed = settled.find((r) => r.status === 'rejected')
