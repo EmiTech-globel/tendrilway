@@ -40,3 +40,5 @@ export type Idea = {
 export type RunMeta = {niche: string; topic: string | null; market: string; createdAt: string}
 export type RunResult = {ideas: Idea[]; costUsd: number; candidates: number; fromCache: number; meta?: RunMeta}
 export type IdeaStats = {saved: number; runs30: number; spent24h: number; budget: number}
+
+export type RunSummary = {id: number; niche: string; topic: string | null; market: string; costUsd: number; createdAt: string; ideaCount: number; topScore: number; savedCount: number}

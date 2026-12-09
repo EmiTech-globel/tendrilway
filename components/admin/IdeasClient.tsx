@@ -3,7 +3,7 @@ import {useState} from 'react'
 import {Bookmark, BookmarkCheck, ClipboardCopy, Download, Sparkles, TrendingDown, TrendingUp} from 'lucide-react'
 import {MARKETS, MARKET_CODES, NICHES, type MarketCode} from '@/lib/ideas/config'
 import {failureText, ideaToMarkdown, ideasToCsv, kdLabel} from '@/lib/ideas/format'
-import type {Idea, IdeaStats, RunResult} from '@/lib/ideas/types'
+import type {Idea, IdeaStats, RunResult, RunSummary} from '@/lib/ideas/types'
 
 const CUSTOM = '__custom'
 const card = 'rounded-[14px] border border-line bg-white p-5 sm:p-6'
@@ -99,7 +99,7 @@ function IdeaCard({idea, onToggle}: {idea: Idea; onToggle: (i: Idea) => void}) {
 }
 
 export default function IdeasClient({initialSaved, lastRun, stats}: {initialSaved: Idea[]; lastRun: RunResult | null; stats: IdeaStats}) {
-  const [tab, setTab] = useState<'generate' | 'saved'>('generate')
+  const [tab, setTab] = useState<'generate' | 'saved' | 'history'>('generate')
   const [niche, setNiche] = useState(Object.keys(NICHES)[0])
   const [custom, setCustom] = useState('')
   const [topic, setTopic] = useState('')
@@ -112,6 +112,33 @@ export default function IdeasClient({initialSaved, lastRun, stats}: {initialSave
   const [fresh, setFresh] = useState(false) // true once this visit has produced a new run
   const [saved, setSaved] = useState<Idea[]>(initialSaved)
   const [spent, setSpent] = useState(stats.spent24h)
+  const [history, setHistory] = useState<RunSummary[] | null>(null)
+  const [filter, setFilter] = useState('')
+  const [viewed, setViewed] = useState<RunResult | null>(null)
+  const [histBusy, setHistBusy] = useState(false)
+
+  async function openHistory() {
+    setTab('history'); setViewed(null); setError('')
+    setHistBusy(true)
+    try {
+      const res = await fetch('/api/ideas/runs')
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) setHistory(data.runs as RunSummary[])
+      else setError(failureText(data.error))
+    } catch { setError(failureText('failed')) }
+    setHistBusy(false)
+  }
+
+  async function openRun(id: number) {
+    setHistBusy(true); setError('')
+    try {
+      const res = await fetch(`/api/ideas/runs/${id}`)
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) setViewed(data as RunResult)
+      else setError(failureText(data.error))
+    } catch { setError(failureText('failed')) }
+    setHistBusy(false)
+  }
 
   async function generate() {
     const n = niche === CUSTOM ? custom.trim() : niche
@@ -134,6 +161,8 @@ export default function IdeasClient({initialSaved, lastRun, stats}: {initialSave
     if (!res.ok) return setError(failureText('failed'))
     const updated = {...idea, saved: next}
     setRun((r) => (r ? {...r, ideas: r.ideas.map((x) => (x.id === idea.id ? updated : x))} : r))
+    setViewed((r) => (r ? {...r, ideas: r.ideas.map((x) => (x.id === idea.id ? updated : x))} : r))
+    setHistory((h) => (h ? h.map((r) => (viewed && r.createdAt === viewed.meta?.createdAt ? {...r, savedCount: Math.max(0, r.savedCount + (next ? 1 : -1))} : r)) : h))
     setSaved((list) => (next ? [updated, ...list.filter((x) => x.id !== idea.id)] : list.filter((x) => x.id !== idea.id)))
   }
 
@@ -144,8 +173,8 @@ export default function IdeasClient({initialSaved, lastRun, stats}: {initialSave
     URL.revokeObjectURL(a.href)
   }
 
-  const tabBtn = (id: 'generate' | 'saved', label: string) => (
-    <button onClick={() => setTab(id)} aria-pressed={tab === id} className={`${btn} ${tab === id ? 'bg-accent text-white' : 'bg-white text-ink ring-1 ring-line'}`}>{label}</button>
+  const tabBtn = (id: 'generate' | 'saved' | 'history', label: string) => (
+    <button onClick={() => (id === 'history' ? openHistory() : setTab(id))} aria-pressed={tab === id} className={`${btn} ${tab === id ? 'bg-accent text-white' : 'bg-white text-ink ring-1 ring-line'}`}>{label}</button>
   )
 
   return (
@@ -156,7 +185,7 @@ export default function IdeasClient({initialSaved, lastRun, stats}: {initialSave
         <div className={card}><div className="text-sm text-mute">Data spend today</div><div className="font-heading text-2xl font-bold">${spent.toFixed(2)}</div><div className="text-xs text-mute">Daily limit ${stats.budget.toFixed(2)}</div></div>
       </div>
 
-      <div className="mb-6 flex flex-wrap gap-3">{tabBtn('generate', 'Generate')}{tabBtn('saved', `Saved (${saved.length})`)}</div>
+      <div className="mb-6 flex flex-wrap gap-3">{tabBtn('generate', 'Generate')}{tabBtn('saved', `Saved (${saved.length})`)}{tabBtn('history', 'History')}</div>
 
       {tab === 'generate' && (
         <>
@@ -191,6 +220,36 @@ export default function IdeasClient({initialSaved, lastRun, stats}: {initialSave
                   : `Your last search${run.meta ? `: ${run.meta.topic || run.meta.niche} (${MARKETS[run.meta.market as MarketCode]?.name ?? run.meta.market})` : ''}. Generate again for fresh ideas.`}
               </p>
               <div className="grid gap-5 lg:grid-cols-2">{run.ideas.map((i) => <IdeaCard key={i.id} idea={i} onToggle={toggle} />)}</div>
+            </>
+          )}
+        </>
+      )}
+
+      {tab === 'history' && (
+        <>
+          {error && <div role="alert" className="mb-4 rounded-lg bg-red-100 px-4 py-3 text-sm text-red-700">{error}</div>}
+          {viewed ? (
+            <>
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <button onClick={() => setViewed(null)} className={`${btn} bg-white text-ink ring-1 ring-line`}>Back to all searches</button>
+                <p className="text-sm text-mute">{viewed.meta?.topic || viewed.meta?.niche} ({MARKETS[viewed.meta?.market as MarketCode]?.name ?? viewed.meta?.market}), {viewed.meta ? new Date(viewed.meta.createdAt).toLocaleString() : ''}. Data cost ${viewed.costUsd.toFixed(4)}.</p>
+              </div>
+              <div className="grid gap-5 lg:grid-cols-2">{viewed.ideas.map((i) => <IdeaCard key={i.id} idea={i} onToggle={toggle} />)}</div>
+            </>
+          ) : histBusy && !history ? <p className="text-mute">Loading your searches...</p> : !history || history.length === 0 ? <p className="text-mute">No searches yet. Run one from the Generate tab.</p> : (
+            <>
+              <input className={`${inputCls} mb-4 max-w-sm`} value={filter} placeholder="Filter by niche or topic" onChange={(e) => setFilter(e.target.value)} aria-label="Filter searches" />
+              <div className="flex flex-col gap-3">
+                {history.filter((r) => `${r.niche} ${r.topic ?? ''}`.toLowerCase().includes(filter.trim().toLowerCase())).map((r) => (
+                  <button key={r.id} disabled={histBusy} onClick={() => openRun(r.id)} className={`${card} flex flex-wrap items-center justify-between gap-3 text-left transition hover:border-accent disabled:opacity-60`}>
+                    <span>
+                      <span className="block font-semibold">{r.topic || r.niche}</span>
+                      <span className="block text-xs text-mute">{r.topic ? `${r.niche}, ` : ''}{MARKETS[r.market as MarketCode]?.name ?? r.market} · {new Date(r.createdAt).toLocaleString()}</span>
+                    </span>
+                    <span className="text-right text-xs text-mute">{r.ideaCount} ideas · top score {r.topScore} · {r.savedCount} saved · ${r.costUsd.toFixed(2)}</span>
+                  </button>
+                ))}
+              </div>
             </>
           )}
         </>

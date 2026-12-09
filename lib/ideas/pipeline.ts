@@ -6,7 +6,7 @@ import {expandSeeds} from './autocomplete'
 import {fetchMetrics} from './dataforseo'
 import {clusterKeywords, scoreCluster, similarity, summarize, titleWarnings, MIN_VOLUME, type Kw} from './analyze'
 import {writeBriefs} from './brief'
-import type {Brief, Idea, IdeaStats, RunResult} from './types'
+import type {Brief, Idea, IdeaStats, RunResult, RunSummary} from './types'
 
 type Opts = {userId: string; niche: string; topic?: string; market: MarketCode; count: number; includeKd: boolean}
 const OVERLAP_AT = 0.6
@@ -129,10 +129,12 @@ export async function runPipeline(o: Opts): Promise<RunResult> {
   }
 }
 
-// The most recent run with its ideas, so the page can "continue last search" after a refresh.
-export async function loadLastRun(userId: string): Promise<RunResult | null> {
+// One past run with its ideas. Pass no id for the most recent one, so the page can "continue last search".
+export async function loadRun(userId: string, runId?: number): Promise<RunResult | null> {
   const sql = db()
-  const [run] = await sql`select id, niche, topic, market, cost_usd, created_at from idea_runs where clerk_user_id = ${userId} order by id desc limit 1`
+  const [run] = runId
+    ? await sql`select id, niche, topic, market, cost_usd, created_at from idea_runs where id = ${runId} and clerk_user_id = ${userId}`
+    : await sql`select id, niche, topic, market, cost_usd, created_at from idea_runs where clerk_user_id = ${userId} order by id desc limit 1`
   if (!run) return null
   const rows = await sql`select id, score, score_breakdown, cluster, brief, saved from ideas where run_id = ${run.id} and clerk_user_id = ${userId} order by score desc`
   return {
@@ -140,6 +142,24 @@ export async function loadLastRun(userId: string): Promise<RunResult | null> {
     costUsd: Math.round(Number(run.cost_usd) * 10000) / 10000, candidates: 0, fromCache: 0,
     meta: {niche: run.niche as string, topic: (run.topic as string | null) ?? null, market: run.market as string, createdAt: new Date(run.created_at as string).toISOString()},
   }
+}
+
+export const loadLastRun = (userId: string) => loadRun(userId)
+
+// Every past search, newest first (the latest 200).
+export async function loadRunList(userId: string): Promise<RunSummary[]> {
+  const rows = await db()`
+    select r.id, r.niche, r.topic, r.market, r.cost_usd, r.created_at,
+           count(i.id)::int as idea_count, coalesce(max(i.score), 0)::int as top_score,
+           (count(i.id) filter (where i.saved))::int as saved_count
+    from idea_runs r left join ideas i on i.run_id = r.id
+    where r.clerk_user_id = ${userId}
+    group by r.id order by r.id desc limit 200`
+  return rows.map((r) => ({
+    id: Number(r.id), niche: r.niche as string, topic: (r.topic as string | null) ?? null, market: r.market as string,
+    costUsd: Math.round(Number(r.cost_usd) * 10000) / 10000, createdAt: new Date(r.created_at as string).toISOString(),
+    ideaCount: Number(r.idea_count), topScore: Number(r.top_score), savedCount: Number(r.saved_count),
+  }))
 }
 
 export async function loadStats(userId: string): Promise<IdeaStats> {
