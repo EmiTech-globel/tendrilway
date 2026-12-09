@@ -2,7 +2,7 @@ import 'server-only'
 import {z} from 'zod'
 import type {Brief} from './types'
 
-const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
 const CHUNK = 5
 
 const BriefZ = z.object({
