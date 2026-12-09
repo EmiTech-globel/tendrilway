@@ -53,6 +53,7 @@ Run these in the Neon SQL editor, in order, on an existing database. Each one is
 - `008_admin_extras.sql`: per-guide earnings and order notes
 - `009_terms.sql`: records when a customer agreed to the Terms at checkout
 - `010_newsletter.sql`: newsletter subscribers and campaigns
+- `012_ideas.sql`: Idea lab (admin tool for finding new guide ideas)
 
 ## Environment variables (Vercel)
 
@@ -63,3 +64,13 @@ Beyond the Clerk, Sanity, Neon, R2 and Paystack keys, these control email, analy
 - `MAIL_ADDRESS` (optional): business address shown in newsletter email footers
 - `NEXT_PUBLIC_GA_ID` (optional): Google Analytics ID such as `G-XXXXXXXXXX`. Analytics only loads after a visitor accepts it in the cookie notice
 - `LEGACY_HOSTS` (optional): hosts that redirect to the real domain. Defaults to `pdfdocify.vercel.app`. Other `*.vercel.app` addresses (previews) are kept out of search with noindex
+
+### Idea lab (Admin > Idea lab)
+
+Install the Anthropic SDK once with `npm install @anthropic-ai/sdk`, then set these in Vercel:
+
+- `ANTHROPIC_API_KEY`: writes the guide titles and outlines
+- `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`: real search volume, cost-per-click and keyword difficulty from DataForSEO
+- `IDEAS_DAILY_BUDGET_USD` (optional): daily limit on paid keyword data, default 2
+- `IDEAS_MODEL` (optional): overrides the Claude model used for the writing step
+- `ADMIN_USER_IDS`: the same variable that already controls who can open the admin area
