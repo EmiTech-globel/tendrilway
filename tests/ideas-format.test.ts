@@ -26,7 +26,7 @@ describe('kdLabel', () => {
 describe('failureText', () => {
   it('maps known codes and falls back for unknown ones', () => {
     expect(failureText('daily_budget')).toContain('budget')
-    expect(failureText('ai_not_configured')).toContain('ANTHROPIC_API_KEY')
+    expect(failureText('ai_not_configured')).toContain('GEMINI_API_KEY')
     expect(failureText('anything_else')).toBe(failureText('failed'))
     expect(failureText(undefined)).toBe(failureText('failed'))
   })

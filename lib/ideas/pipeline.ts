@@ -13,7 +13,7 @@ const OVERLAP_AT = 0.6
 
 export async function runPipeline(o: Opts): Promise<RunResult> {
   // Check the writing step is available before paying for any data.
-  if (!process.env.ANTHROPIC_API_KEY) throw new Error('ai_not_configured')
+  if (!process.env.GEMINI_API_KEY) throw new Error('ai_not_configured')
 
   const sql = db()
 
@@ -77,7 +77,7 @@ export async function runPipeline(o: Opts): Promise<RunResult> {
     .slice(0, o.count)
   if (!ranked.length) { await recordSpend(); throw new Error('no_demand') }
 
-  // 5. Claude writes one original brief per cluster. Numbers never pass through the model.
+  // 5. Gemini writes one original brief per cluster. Numbers never pass through the model.
   let briefs: Map<number, Brief>
   try {
     briefs = await writeBriefs(ranked.map(({c}) => ({id: c.id, keywords: c.items.slice(0, 8).map((k) => k.keyword)})), o.niche, o.topic)

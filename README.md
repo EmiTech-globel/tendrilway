@@ -67,10 +67,10 @@ Beyond the Clerk, Sanity, Neon, R2 and Paystack keys, these control email, analy
 
 ### Idea lab (Admin > Idea lab)
 
-Install the Anthropic SDK once with `npm install @anthropic-ai/sdk`, then set these in Vercel:
+Set these in Vercel:
 
-- `ANTHROPIC_API_KEY`: writes the guide titles and outlines
+- `GEMINI_API_KEY`: writes the guide titles and outlines
 - `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD`: real search volume, cost-per-click and keyword difficulty from DataForSEO
 - `IDEAS_DAILY_BUDGET_USD` (optional): daily limit on paid keyword data, default 2
-- `IDEAS_MODEL` (optional): overrides the Claude model used for the writing step
+- `GEMINI_MODEL` (optional): overrides the Gemini model, default `gemini-3.8-flash`
 - `ADMIN_USER_IDS`: the same variable that already controls who can open the admin area

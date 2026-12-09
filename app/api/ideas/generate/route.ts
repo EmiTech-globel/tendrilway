@@ -42,6 +42,7 @@ export async function POST(req: Request) {
     if (m === 'dataforseo_not_configured') return err('data_not_configured', 503)
     if (m === 'ai_not_configured') return err('ai_not_configured', 503)
     if (m === 'no_candidates' || m === 'no_demand') return err(m, 422)
+    if (m === 'ai_rate_limited') return err(m, 429)
     console.error('ideas.generate', m)
     return err('failed', 502)
   }
