@@ -12,6 +12,9 @@ type Opts = {userId: string; niche: string; topic?: string; market: MarketCode; 
 const OVERLAP_AT = 0.6
 
 export async function runPipeline(o: Opts): Promise<RunResult> {
+  // Check the writing step is available before paying for any data.
+  if (!process.env.ANTHROPIC_API_KEY) throw new Error('ai_not_configured')
+
   const sql = db()
 
   // 1. Free: discover real phrasing people type.
@@ -56,16 +59,32 @@ export async function runPipeline(o: Opts): Promise<RunResult> {
     }
   }
 
+  // The paid lookup is done and cached. If a later step fails, still record its cost so the daily budget counts it.
+  const recordSpend = async () => {
+    if (cost <= 0) return
+    try {
+      await sql`insert into idea_runs (clerk_user_id, niche, topic, market, cost_usd) values (${o.userId}, ${o.niche}, ${o.topic ?? null}, ${o.market}, ${cost})`
+    } catch (e) {
+      console.error('ideas.recordSpend', e instanceof Error ? e.message : e)
+    }
+  }
+
   // 4. Cluster, score, keep the best.
   const all = candidates.map((k) => known.get(k)).filter((k): k is Kw => !!k && k.volume >= MIN_VOLUME)
   const ranked = clusterKeywords(all)
     .map((c) => ({c, s: scoreCluster(c)}))
     .sort((a, b) => b.s.total - a.s.total)
     .slice(0, o.count)
-  if (!ranked.length) throw new Error('no_demand')
+  if (!ranked.length) { await recordSpend(); throw new Error('no_demand') }
 
   // 5. Claude writes one original brief per cluster. Numbers never pass through the model.
-  const briefs = await writeBriefs(ranked.map(({c}) => ({id: c.id, keywords: c.items.slice(0, 8).map((k) => k.keyword)})), o.niche, o.topic)
+  let briefs: Map<number, Brief>
+  try {
+    briefs = await writeBriefs(ranked.map(({c}) => ({id: c.id, keywords: c.items.slice(0, 8).map((k) => k.keyword)})), o.niche, o.topic)
+  } catch (e) {
+    await recordSpend() // the data was bought and is cached, so make sure the daily budget counts it
+    throw e
+  }
 
   // 6. Overlap guard against our own catalog, past ideas, and this batch.
   const [own, past] = await Promise.all([

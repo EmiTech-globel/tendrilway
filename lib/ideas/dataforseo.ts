@@ -1,7 +1,11 @@
 import 'server-only'
 import type {Kw} from './analyze'
 
-const BASE = 'https://api.dataforseo.com/v3'
+const LIVE = 'https://api.dataforseo.com/v3'
+const SANDBOX = 'https://sandbox.dataforseo.com/v3'
+// Set DATAFORSEO_BASE_URL to the sandbox address to test the whole feature for free (it returns dummy data).
+// Any other value is ignored, so the login is never sent to an unknown host.
+const base = () => (process.env.DATAFORSEO_BASE_URL === SANDBOX ? SANDBOX : LIVE)
 
 function authHeader() {
   const login = process.env.DATAFORSEO_LOGIN
@@ -13,7 +17,7 @@ function authHeader() {
 type Envelope<T> = {status_code: number; cost?: number; tasks?: {status_code: number; cost?: number; result?: T | null}[]}
 
 async function post<T>(path: string, body: unknown): Promise<{result: T; cost: number}> {
-  const res = await fetch(`${BASE}${path}`, {
+  const res = await fetch(`${base()}${path}`, {
     method: 'POST',
     headers: {Authorization: authHeader(), 'Content-Type': 'application/json'},
     body: JSON.stringify(body),
