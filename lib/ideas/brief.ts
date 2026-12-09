@@ -9,16 +9,43 @@ const BriefZ = z.object({
   clusterId: z.number().int(),
   title: z.string().min(8).max(90),
   subtitle: z.string().max(160),
-  audience: z.string().min(5),
-  problem: z.string().min(10),
-  promise: z.string().min(10),
-  angle: z.string().min(10),
-  chapters: z.array(z.object({title: z.string(), blurb: z.string(), deliverable: z.string()})).min(5).max(12),
+  audience: z.string().min(3),
+  problem: z.string().min(5),
+  promise: z.string().min(5),
+  angle: z.string().min(5),
+  chapters: z.array(z.object({title: z.string().min(1), blurb: z.string(), deliverable: z.string()})).min(4).max(12),
   priceUsd: z.number().min(5).max(60),
   sensitivity: z.enum(['none', 'emotional', 'medical', 'financial', 'legal']),
   caution: z.string(),
 })
-const OutZ = z.object({ideas: z.array(BriefZ)})
+
+// Gemini does not enforce length limits, so tidy small slips (long titles, odd prices) instead of
+// throwing a whole batch away. Anything still unusable after this is skipped on its own.
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : v)
+function tidy(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw
+  const r = raw as Record<string, unknown>
+  const price = Number(r.priceUsd)
+  return {
+    ...r,
+    clusterId: Number(r.clusterId),
+    title: str(r.title, 90),
+    subtitle: str(r.subtitle ?? '', 160),
+    audience: str(r.audience, 400),
+    problem: str(r.problem, 600),
+    promise: str(r.promise, 600),
+    angle: str(r.angle, 800),
+    caution: str(r.caution ?? '', 1200),
+    priceUsd: Number.isFinite(price) ? Math.min(60, Math.max(5, Math.round(price))) : 15,
+    sensitivity: typeof r.sensitivity === 'string' ? r.sensitivity.trim().toLowerCase() : r.sensitivity,
+    chapters: Array.isArray(r.chapters)
+      ? r.chapters.slice(0, 12).map((c) => {
+          const o = (c ?? {}) as Record<string, unknown>
+          return {title: str(o.title, 160), blurb: str(o.blurb ?? '', 300), deliverable: str(o.deliverable ?? '', 300)}
+        })
+      : r.chapters,
+  }
+}
 
 // JSON schema Gemini must follow. Zod still validates the reply below.
 const SCHEMA = {
@@ -69,7 +96,6 @@ type Cluster = {id: number; keywords: string[]}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const log = (...a: unknown[]) => console.log('[ideas]', ...a)
 
-// Models to try in order. If the main one is overloaded, the next one takes over.
 function models(): string[] {
   const list = [MODEL, ...(process.env.GEMINI_FALLBACK_MODEL ?? 'gemini-3.5-flash-lite').split(',').map((m) => m.trim())]
   return [...new Set(list.filter(Boolean))]
@@ -101,7 +127,8 @@ async function callModel(model: string, key: string, prompt: string, signal: Abo
   const parts: {text?: string; thought?: boolean}[] = data?.candidates?.[0]?.content?.parts ?? []
   log('gemini ok', model, `${Date.now() - started}ms`)
   try {
-    return JSON.parse(parts.filter((p) => !p.thought).map((p) => p.text ?? '').join(''))
+    const text = parts.filter((p) => !p.thought).map((p) => p.text ?? '').join('').replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '')
+    return JSON.parse(text)
   } catch {
     log('gemini reply was not valid JSON', model, data?.candidates?.[0]?.finishReason)
     return null
@@ -130,12 +157,18 @@ async function ask(key: string, prompt: string, signal: AbortSignal): Promise<un
 
 async function one(key: string, niche: string, topic: string | undefined, clusters: Cluster[], signal: AbortSignal): Promise<z.infer<typeof BriefZ>[]> {
   const prompt = `Niche: ${niche}${topic ? `\nTopic focus: ${topic}` : ''}\n\nClusters (each is a group of related real search queries):\n${JSON.stringify(clusters)}`
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const parsed = OutZ.safeParse(await ask(key, prompt, signal))
-    if (parsed.success) return parsed.data.ideas.filter((i) => clusters.some((c) => c.id === i.clusterId))
-    log('reply did not match the expected shape', parsed.error.issues.slice(0, 3).map((i) => `${i.path.join('.')}: ${i.message}`))
+  const good: z.infer<typeof BriefZ>[] = []
+  for (let attempt = 0; attempt < 2 && !good.length; attempt++) {
+    const reply = (await ask(key, prompt, signal)) as {ideas?: unknown} | null
+    const items = Array.isArray(reply?.ideas) ? reply.ideas : []
+    if (!items.length) log('reply had no ideas list')
+    for (const item of items) {
+      const parsed = BriefZ.safeParse(tidy(item))
+      if (parsed.success) good.push(parsed.data)
+      else log('skipped one idea:', parsed.error.issues.slice(0, 3).map((i) => `${i.path.join('.')}: ${i.message}`).join('; '))
+    }
   }
-  return []
+  return good.filter((i) => clusters.some((c) => c.id === i.clusterId))
 }
 
 export async function writeBriefs(clusters: Cluster[], niche: string, topic?: string): Promise<Map<number, Brief>> {

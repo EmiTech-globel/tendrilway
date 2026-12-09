@@ -48,6 +48,17 @@ describe('writeBriefs (Gemini)', () => {
     expect(await p).toBe('ai_busy')
   })
 
+  it('keeps good ideas and tidies small slips', async () => {
+    process.env.GEMINI_API_KEY = 'test-not-real'
+    const messy = {...idea, title: 'T'.repeat(120), priceUsd: 99.4, sensitivity: ' None '}
+    const broken = {...idea, clusterId: 2, chapters: []}
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify({ideas: [messy, broken]})}]}}]}))))
+    const out = await writeBriefs([{id: 1, keywords: ['a']}, {id: 2, keywords: ['b']}], 'Parenting')
+    expect(out.get(1)?.title.length).toBe(90)
+    expect(out.get(1)?.priceUsd).toBe(60)
+    expect(out.has(2)).toBe(false)
+  })
+
   it('reports the rate limit', async () => {
     vi.useFakeTimers()
     process.env.GEMINI_API_KEY = 'test-not-real'
